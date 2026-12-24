@@ -113,6 +113,7 @@ const TEXTES = {
   signataire: ['Nom du réceptionnaire', 'Receiver’s name', 'اسم المستلم'],
   signature: ['Signature du réceptionnaire', 'Receiver’s signature', 'توقيع المستلم'],
   effacer: ['Effacer', 'Clear', 'مسح'],
+  effacer_refus: ['Des envois refusés seront effacés de cet appareil. Continuer ?', 'Refused deliveries will be erased from this device. Continue?', 'سيتم حذف العمليات المرفوضة من هذا الجهاز. متابعة؟'],
   motif_court: ['Motif', 'Reason', 'السبب'],
   motif: ['Motif (obligatoire si partiel ou échec)', 'Reason (required if partial or failed)', 'السبب (إلزامي عند التسليم الجزئي أو الإخفاق)'],
   valider: ['Valider la livraison', 'Confirm delivery', 'تأكيد التسليم'],

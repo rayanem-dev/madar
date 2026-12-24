@@ -22,10 +22,18 @@ async function magasin(nom, mode, f) {
 const lire = (cle) => magasin('cache', 'readonly', (s) => s.get(cle));
 const ecrire = (cle, v) => magasin('cache', 'readwrite', (s) => s.put(v, cle));
 const oublier = () => magasin('cache', 'readwrite', (s) => s.clear());
+/* Seul un compte de terrain laisse des données dans l'appareil ; un autre compte (ou aucun) efface celles du précédent. */
+async function garderCompte() {
+  const avant = await lire('moi');
+  const terrain = moi && ['chauffeur', 'vendeur'].includes(moi.role);
+  if (!terrain || (avant && (avant.id !== moi.id || avant.societe !== moi.societe))) await oublier();
+  if (terrain) await ecrire('moi', moi);
+}
 
 /* File d'envoi : propre à chaque compte, envoyée dans l'ordre ; un refus du serveur est gardé et affiché. */
 const cleCompte = () => `${moi.societe}:${moi.id}`;
 const enFile = async () => (await magasin('file', 'readonly', (s) => s.getAll())).filter((x) => x.compte === cleCompte()).sort((a, b) => a.rang - b.rang);
+const effacerFile = async (file) => { for (const x of file) await magasin('file', 'readwrite', (s) => s.delete(x.corps.action_id)); };
 async function mettreEnFile(action, corps) {
   await magasin('file', 'readwrite', (s) => s.put({ compte: cleCompte(), rang: Date.now(), action, corps: { ...corps, action_id: crypto.randomUUID() } }));
 }
@@ -35,15 +43,17 @@ async function reprendreSession() {
   let r;
   try { r = await api('moi'); } catch { return; } // toujours sans réseau
   if (r.moi && r.moi.id === moi.id && r.moi.societe === moi.societe) { jeton = r.jeton; return; }
-  moi = r.moi; jeton = r.jeton; rendre(); // session expirée ou autre compte : la file reste dans l'appareil
+  moi = r.moi; jeton = r.jeton; await garderCompte(); rendre(); // session expirée ou autre compte : seuls les envois non partis restent
 }
 
 let envoiEnCours = null;
 function synchroniser() {
   envoiEnCours ??= (async () => {
     if (!jeton) return;
+    const compte = cleCompte();
     for (const x of await enFile()) {
-      if (x.refus || !moi) continue;
+      if (!moi || cleCompte() !== compte) return;
+      if (x.refus) continue;
       try { await api(x.action, x.corps); } catch (e) {
         if (['reseau', 'session', 'serveur'].includes(e.message)) return;
         await magasin('file', 'readwrite', (s) => s.put({ ...x, refus: e.message }));

@@ -1,6 +1,6 @@
 'use strict';
 /* Interface : aucun innerHTML, tout le texte passe par des nœuds. */
-const VERSION = '2026.12.24.2';
+const VERSION = '2026.12.24.3';
 let LANGUE = 0, moi = null, jeton = null, page = '', jour = aujourdhui();
 
 const t = (cle) => (TEXTES[cle] ? TEXTES[cle][LANGUE] : cle);
@@ -36,7 +36,7 @@ async function api(a, corps) {
     j = await r.json();
   } catch { throw new Error('reseau'); }
   if (!r.ok) {
-    if (j.erreur === 'session') { moi = null; rendre(); }
+    if (j.erreur === 'session') { moi = null; jeton = null; await oublier(); rendre(); }
     throw new Error(j.erreur || 'serveur');
   }
   return j.donnees ?? j;
@@ -256,8 +256,11 @@ function rendre() {
   if (!moi) { ecranConnexion(); return; }
   if (!pages().includes(page)) page = 'tournees';
   $('qui').replaceChildren(el('span', { class: 'note', dir: 'auto' }, `${moi.societe_nom} · ${moi.nom} `), bouton(t('deconnexion'), async () => {
-    if ((await enFile()).some((x) => !x.refus)) { panne(new Error('envois_en_attente')); return; }
+    const file = await enFile();
+    if (file.some((x) => !x.refus)) { panne(new Error('envois_en_attente')); return; }
+    if (file.length && !window.confirm(t('effacer_refus'))) return;
     try { await api('deconnexion', {}); } catch (e) { panne(e); return; }
+    await effacerFile(file);
     await oublier();
     moi = null; jeton = null; page = ''; rendre();
   }));
@@ -270,8 +273,8 @@ function rendre() {
 async function demarrer() {
   try {
     const r = await api('moi'); moi = r.moi; jeton = r.jeton;
-    if (moi) await ecrire('moi', moi);
-  } catch { moi = (await lire('moi').catch(() => null)) || null; } // sans réseau : dernier compte connecté sur cet appareil
+    await garderCompte();
+  } catch { moi = (await lire('moi').catch(() => null)) || null; } // sans réseau : dernier chauffeur connecté sur cet appareil
   rendre();
 }
 
@@ -289,5 +292,8 @@ BasDePage.monter({
   langues: [['fr', 'Français'], ['ar', 'العربية'], ['en', 'English']], langue: 'fr', cle: 'madar',
   surLangue: (code) => { if (code !== ['fr', 'en', 'ar'][LANGUE]) langue(code); },
 });
+if (navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.querySelector('#vue form')) location.reload(); });
+}
 BoutonInstaller.monter({ cible: '#installer', icone: 'icon-192.png', langue: ['fr', 'en', 'ar'][LANGUE], serviceWorker: 'sw.js' });
 demarrer();

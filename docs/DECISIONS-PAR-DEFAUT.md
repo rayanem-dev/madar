@@ -38,5 +38,10 @@ Faits pour avancer sans les réponses aux questions du cahier (§ 10). Tous sont
 - `jard.inventaire` 1.0 : l'article a `unite`, `pieces_par_unite` et un seul `code_barres` (Jard en accepte une liste). Emplacements et mouvements viendront avec le chargement.
 - `jawladev.echange/1` : rien n'est codé (lot 5).
 
+## Données gardées sur le téléphone
+- Seuls les comptes chauffeur et vendeur en gardent : leur compte, la tournée consultée et les envois en attente. Effacées à la déconnexion, à l'expiration de la session et au changement de compte.
+- Exception : un envoi pas encore parti reste après une session expirée, pour ne pas perdre une livraison. Il n'est ni affiché ni envoyé sous un autre compte. Il n'est pas chiffré (lisible avec les outils de développement du navigateur).
+- La déconnexion demande le réseau.
+
 ## Pas encore fait
 Créances, stock et chargement, remise de caisse, vente ambulante, console éditeur et route signée, sauvegardes, aide Naïm, décor de fêtes, déploiement FTPS, application Android. Le `.htaccess` n'a pas été essayé sur un vrai hébergement, ni le mode hors réseau sur un vrai téléphone.

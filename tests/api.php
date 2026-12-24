@@ -168,6 +168,7 @@ verifie('tournée terminée', $a->ok('tournees.liste', ['date' => '2027-01-17'])
 verifie('preuve lue par le bureau', $a->ok('arrets.preuve', ['id' => $s1])['signature'] === $sig);
 verifie('preuve refusée au chauffeur', $d1b->appel('arrets.preuve', ['id' => $s1])[0] === 403);
 
+$b->ok('utilisateurs.enregistrer', ['identifiant' => 'livreur', 'nom' => 'livreur', 'role' => 'chauffeur', 'mot_de_passe' => 'essai-12345', 'actif' => true]);
 $a->ok('utilisateurs.enregistrer', ['id' => $ch1, 'identifiant' => 'chauffeur1', 'nom' => 'c', 'role' => 'chauffeur', 'actif' => false]);
 verifie('compte désactivé coupé tout de suite', $d1->appel('tournees.liste', ['date' => '2027-01-03'])[0] === 401);
 $a->ok('deconnexion');

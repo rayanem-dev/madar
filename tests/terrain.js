@@ -82,6 +82,57 @@ const base = process.env.MADAR_URL;
     await o.p.locator('#vue > .ligne button.fort').click();
     assert.ok(await large() <= 0, 'commande ' + langue);
   }
+  // ---- Téléphone partagé et mise à jour ----
+  const fs = require('node:fs'), lu = (f) => fs.readFileSync('web/' + f, 'utf8');
+  const version = JSON.parse(lu('version.json')).version;
+  assert.ok(lu('sw.js').includes(`'madar-${version}'`) && lu('app.js').includes(`VERSION = '${version}'`), 'versions alignées');
+  const caches = await d.p.evaluate(async () => {
+    const r = [];
+    for (const n of await window.caches.keys()) r.push([n, (await (await window.caches.open(n)).keys()).map((q) => q.url)]);
+    return r;
+  });
+  assert.deepStrictEqual(caches.map((c) => c[0]), ['madar-' + version]);
+  assert.ok(caches[0][1].every((u) => !u.includes('.php')), 'aucune réponse d’API en cache');
+  const appareil = () => d.p.evaluate(async () => ({ cache: await magasin('cache', 'readonly', (s) => s.getAllKeys()), file: (await magasin('file', 'readonly', (s) => s.getAll())).length }));
+  const bouton = (nom) => d.p.getByRole('button', { name: nom });
+  const entrer = async (societe, compte) => {
+    await d.p.fill('[name=societe]', societe); await d.p.fill('[name=identifiant]', compte); await d.p.fill('[name=mot_de_passe]', 'essai-12345');
+    await d.p.click('.connexion [type=submit]'); await d.p.waitForSelector('#menu button');
+  };
+  assert.ok((await appareil()).cache.length >= 2, 'la tournée du chauffeur est gardée');
+  await bouton('Déconnexion').click();
+  await d.p.waitForSelector('.connexion');
+  assert.deepStrictEqual(await appareil(), { cache: [], file: 0 }, 'tout est effacé à la déconnexion');
+
+  // Session expirée : plus rien de lisible hors réseau.
+  await entrer('DEMOA', 'chauffeur2'); await jour(d.p, '2027-01-31');
+  await d.ctx.clearCookies(); await d.p.reload(); await d.p.waitForSelector('.connexion');
+  assert.deepStrictEqual((await appareil()).cache, []);
+  await d.ctx.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.connexion');
+  assert.ok(!(await d.p.textContent('body')).includes('Exemple'), 'aucune donnée après expiration');
+  await d.ctx.setOffline(false);
+
+  // Envoi non parti d'un chauffeur : ni visible ni envoyé par le compte suivant (autre société).
+  await entrer('DEMOA', 'chauffeur2'); await jour(d.p, '2027-01-31');
+  await d.p.evaluate(() => mettreEnFile('tournees.terminer', { id: 999999 }));
+  await d.ctx.clearCookies(); await d.p.reload(); await d.p.waitForSelector('.connexion');
+  await d.p.evaluate(async () => { await api('connexion', { societe: 'DEMOA', identifiant: 'gerant', mot_de_passe: 'essai-12345' }); });
+  await d.p.reload(); await d.p.waitForSelector('#menu button');
+  assert.deepStrictEqual(await appareil(), { cache: [], file: 1 }, 'un compte de bureau ne garde rien ; l’envoi attend son chauffeur');
+  assert.strictEqual(await d.p.evaluate(async () => (await enFile()).length), 0);
+
+  await d.ctx.clearCookies(); await d.p.reload(); await d.p.waitForSelector('.connexion');
+  await entrer('DEMOA', 'chauffeur2'); await jour(d.p, '2027-01-31');
+  await d.ctx.clearCookies();
+  await d.p.evaluate(async () => { await api('connexion', { societe: 'DEMOB', identifiant: 'livreur', mot_de_passe: 'essai-12345' }); });
+  await d.p.reload(); await d.p.waitForSelector('#menu button');
+  await d.p.waitForLoadState('networkidle');
+  await d.ctx.setOffline(true); await d.p.reload(); await d.p.waitForSelector('#menu button');
+  await jour(d.p, '2027-01-31').catch(() => {});
+  assert.ok(!/Exemple|chauffeur2|Centre/.test(await d.p.textContent('body')), 'aucune donnée de la société précédente');
+  assert.strictEqual(await d.p.evaluate(async () => (await enFile()).length), 0);
+  await d.ctx.setOffline(false);
+
   await d.p.screenshot({ path: `${process.env.CAPTURES || '/tmp'}/chauffeur.png` });
   assert.deepStrictEqual(erreurs, []);
   console.log('parcours terrain : réussi');
