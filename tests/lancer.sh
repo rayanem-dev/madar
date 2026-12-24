@@ -10,3 +10,4 @@ trap 'kill $serveur' EXIT
 sleep 1
 php tests/api.php
 node tests/parcours.js
+node tests/terrain.js

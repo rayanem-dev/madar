@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../web/src/base.php';
 require __DIR__ . '/../web/src/api.php';
+require __DIR__ . '/../web/src/livraisons.php';
 
 $base = getenv('MADAR_URL');
 $n = 0;
@@ -121,6 +122,51 @@ verifie('arrêt retiré', count($a->ok('tournees.liste', ['date' => '2027-01-03'
 verifie('le circuit n’a pas changé', count($a->ok('circuits.liste')[0]['clients']) === 2);
 q('UPDATE s1_tournees SET statut = ? WHERE id = ?', ['en_route', $t['id']]);
 verifie('tournée partie non modifiable', $a->appel('tournees.modifier', ['id' => $t['id'], 'clients' => []])[0] === 409);
+
+// ---- Lot 2 : commandes et livraisons (2027-01-17) ----
+$d1b = new Client();
+$d1b->connecte('DEMOA', 'chauffeur1');
+$artId = (int) $a->ok('articles.liste')[0]['id'];
+$cmd = ['client_id' => $c1, 'date_livraison' => '2027-01-17', 'lignes' => [['article_id' => $artId, 'quantite' => '10', 'prix_unitaire' => '100']]];
+$cmdId = $a->ok('commandes.enregistrer', $cmd)['id'];
+$a->ok('commandes.enregistrer', ['client_id' => $c2] + $cmd);
+verifie('commande sans ligne refusée', $a->appel('commandes.enregistrer', ['lignes' => []] + $cmd)[1]['erreur'] === 'ligne_requise');
+verifie('quantité nulle refusée', $a->appel('commandes.enregistrer', ['lignes' => [['article_id' => $artId, 'quantite' => '0']]] + $cmd)[0] === 422);
+verifie('B ne commande pas pour un client de A', $b->appel('commandes.enregistrer', $cmd)[0] === 404);
+verifie('chauffeur ne saisit pas de commande', $d1b->appel('commandes.enregistrer', $cmd)[0] === 403);
+$a->ok('commandes.enregistrer', ['date_livraison' => '2027-01-18'] + $cmd);
+verifie('commande hors tournée signalée', count($a->ok('tournees.hors', ['date' => '2027-01-18'])) === 1);
+$t2 = $a->ok('tournees.liste', ['date' => '2027-01-17'])[0];
+verifie('lignes visibles avant le départ', count($t2['arrets'][0]['lignes']) === 1);
+[$s1, $s2] = [(int) $t2['arrets'][0]['id'], (int) $t2['arrets'][1]['id']];
+$sig = 'data:image/png;base64,iVBORw0KGgo=';
+$fin = fn(int $arret, array $x) => ['action_id' => uuid(), 'arret_id' => $arret] + $x;
+verifie('pas de livraison avant le départ', $d1b->appel('arrets.terminer', $fin($s1, ['echec' => true, 'motif' => 'fermé']))[0] === 409);
+verifie('autre chauffeur : départ refusé', $d2->appel('tournees.partir', ['id' => $t2['id']])[0] === 404);
+verifie('magasinier : départ refusé', $m->appel('tournees.partir', ['id' => $t2['id']])[0] === 403);
+$d1b->ok('tournees.partir', ['id' => $t2['id']]);
+$d1b->ok('tournees.partir', ['id' => $t2['id']]);
+$ar = $d1b->ok('tournees.liste', ['date' => '2027-01-17'])[0]['arrets'];
+verifie('lignes figées une seule fois', count($ar[0]['lignes']) === 1 && count($ar[1]['lignes']) === 1);
+verifie('commande verrouillée après le départ', $a->appel('commandes.enregistrer', ['id' => $cmdId] + $cmd)[0] === 409);
+$l1 = (int) $ar[0]['lignes'][0]['id'];
+$l2 = (int) $ar[1]['lignes'][0]['id'];
+$bon = ['lignes' => [['id' => $l1, 'livree' => '10', 'rendue' => '0']], 'signataire' => 'M. Exemple', 'signature' => $sig, 'montant' => '1000', 'mode' => 'especes'];
+verifie('plus que prévu refusé', $d1b->appel('arrets.terminer', $fin($s1, ['lignes' => [['id' => $l1, 'livree' => '11']]] + $bon))[1]['erreur'] === 'quantite_trop_grande');
+verifie('signature obligatoire', $d1b->appel('arrets.terminer', $fin($s1, ['signature' => 'x'] + $bon))[1]['erreur'] === 'signature_requise');
+verifie('mode de paiement obligatoire', $d1b->appel('arrets.terminer', $fin($s1, ['mode' => ''] + $bon))[1]['erreur'] === 'mode_requis');
+$envoi = $fin($s1, $bon);
+verifie('livré', $d1b->ok('arrets.terminer', $envoi)['statut'] === 'livre');
+verifie('renvoi du même envoi sans effet', $d1b->ok('arrets.terminer', $envoi)['deja'] === true);
+verifie('arrêt déjà traité', $d1b->appel('arrets.terminer', $fin($s1, $bon))[1]['erreur'] === 'arret_deja_traite');
+verifie('fin refusée s’il reste un arrêt', $d1b->appel('tournees.terminer', ['id' => $t2['id'], 'action_id' => uuid()])[0] === 409);
+$part = ['lignes' => [['id' => $l2, 'livree' => '4', 'rendue' => '1']], 'signataire' => 'Mme Exemple', 'signature' => $sig];
+verifie('motif obligatoire si partiel', $d1b->appel('arrets.terminer', $fin($s2, $part))[1]['erreur'] === 'champ_requis');
+verifie('partiel', $d1b->ok('arrets.terminer', $fin($s2, $part + ['motif' => 'refus partiel']))['statut'] === 'partiel');
+$d1b->ok('tournees.terminer', ['id' => $t2['id'], 'action_id' => uuid()]);
+verifie('tournée terminée', $a->ok('tournees.liste', ['date' => '2027-01-17'])[0]['statut'] === 'terminee');
+verifie('preuve lue par le bureau', $a->ok('arrets.preuve', ['id' => $s1])['signature'] === $sig);
+verifie('preuve refusée au chauffeur', $d1b->appel('arrets.preuve', ['id' => $s1])[0] === 403);
 
 $a->ok('utilisateurs.enregistrer', ['id' => $ch1, 'identifiant' => 'chauffeur1', 'nom' => 'c', 'role' => 'chauffeur', 'actif' => false]);
 verifie('compte désactivé coupé tout de suite', $d1->appel('tournees.liste', ['date' => '2027-01-03'])[0] === 401);

@@ -1,4 +1,7 @@
-{"versions":[{"version":"2026.12.24.1","date":"2026-12-24",
+{"versions":[{"version":"2026.12.24.2","date":"2026-12-24",
+"fr":["Commandes à livrer","Livraison avec signature, retours et encaissement","Le chauffeur peut travailler sans réseau"],
+"en":["Orders to deliver","Delivery with signature, returns and payment","Drivers can work without network"],
+"ar":["طلبيات للتسليم","التسليم مع التوقيع والمرتجعات والتحصيل","يمكن للسائق العمل بدون اتصال"]},{"version":"2026.12.24.1","date":"2026-12-24",
 "fr":["Comptes et rôles","Clients, articles et véhicules","Circuits récurrents et tournées du jour"],
 "en":["Accounts and roles","Customers, items and vehicles","Recurring routes and daily rounds"],
 "ar":["الحسابات والأدوار","الزبائن والسلع والمركبات","المسارات المتكررة وجولات اليوم"]}]}

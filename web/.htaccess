@@ -8,7 +8,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 <IfModule mod_headers.c>
   # Toujours relire la page, le service worker, le manifeste et la version.
-  <FilesMatch "^(index\.html|sw\.js|version\.json|manifest\.json|app\.js|i18n\.js)$">
+  <FilesMatch "^(index\.html|sw\.js|version\.json|manifest\.json|app\.js|i18n\.js|terrain\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   # La vitrine https://jawladev.com lit la version (et l'icône) de l'application : cette seule origine est autorisée.
@@ -26,7 +26,7 @@ Options -Indexes
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
   # Politique de contenu (CSP) : à adapter à l'application (scripts, images, API Apps Script) puis à tester avec le parcours complet.
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 </IfModule>

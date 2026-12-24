@@ -84,7 +84,15 @@ function schema_societe(int $id): void
         'tournees' => 'id INT AUTO_INCREMENT PRIMARY KEY, date_tournee DATE NOT NULL, circuit_id INT NOT NULL, chauffeur_id INT,
             vehicule_id INT, statut VARCHAR(20) NOT NULL DEFAULT \'prevue\', UNIQUE (circuit_id, date_tournee)',
         'arrets' => 'id INT AUTO_INCREMENT PRIMARY KEY, tournee_id INT NOT NULL, client_id INT NOT NULL, rang INT NOT NULL,
-            statut VARCHAR(20) NOT NULL DEFAULT \'prevu\', UNIQUE (tournee_id, client_id)',
+            statut VARCHAR(20) NOT NULL DEFAULT \'prevu\', motif VARCHAR(255), signataire VARCHAR(120), signature MEDIUMTEXT, montant DECIMAL(14,2),
+            mode VARCHAR(12), lat DECIMAL(9,6), lng DECIMAL(9,6), fait_le DATETIME, UNIQUE (tournee_id, client_id)',
+        'commandes' => 'id INT AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL UNIQUE, client_id INT NOT NULL, date_livraison DATE NOT NULL,
+            statut VARCHAR(20) NOT NULL, KEY (date_livraison, client_id)',
+        'commande_lignes' => 'id INT AUTO_INCREMENT PRIMARY KEY, commande_id INT NOT NULL, article_id INT NOT NULL, quantite DECIMAL(12,3) NOT NULL,
+            prix_unitaire DECIMAL(14,2), KEY (commande_id)',
+        'livraison_lignes' => 'id INT AUTO_INCREMENT PRIMARY KEY, arret_id INT NOT NULL, article_id INT NOT NULL, prevue DECIMAL(12,3) NOT NULL,
+            prix_unitaire DECIMAL(14,2), livree DECIMAL(12,3), rendue DECIMAL(12,3), KEY (arret_id)',
+        'actions' => 'uuid CHAR(36) PRIMARY KEY, utilisateur_id INT NOT NULL, le DATETIME NOT NULL',
         'journal' => 'id INT AUTO_INCREMENT PRIMARY KEY, utilisateur_id INT, action VARCHAR(60) NOT NULL, cible INT, le DATETIME NOT NULL',
     ];
     foreach ($t as $nom => $colonnes) {

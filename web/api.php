@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/src/base.php';
 require __DIR__ . '/src/api.php';
+require __DIR__ . '/src/livraisons.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');

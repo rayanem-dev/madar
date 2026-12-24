@@ -1,6 +1,6 @@
 'use strict';
 /* Interface : aucun innerHTML, tout le texte passe par des nœuds. */
-const VERSION = '2026.12.24.1';
+const VERSION = '2026.12.24.2';
 let LANGUE = 0, moi = null, jeton = null, page = '', jour = aujourdhui();
 
 const t = (cle) => (TEXTES[cle] ? TEXTES[cle][LANGUE] : cle);
@@ -142,24 +142,83 @@ function circuit(l, c) {
   }, circuits));
 }
 
-/* ---------- Tournées ---------- */
+/* ---------- Commandes ---------- */
+async function commandes() {
+  const liste = await api('commandes.liste', { date: jour });
+  const c = peutEcrire() ? await api('commandes.choix', {}) : null;
+  const date = el('input', { type: 'date', value: jour, 'aria-label': t('date'), onchange: (e) => { if (e.target.value) { jour = e.target.value; commandes().catch(panne); } } });
+  montrer(titre(t('commandes'), date, c && bouton(t('ajouter'), () => commande({ date_livraison: jour, lignes: [{}] }, c), 'fort')),
+    liste.length ? liste.map((l) => el('div', { class: 'carte ligne' + (l.statut === 'annulee' ? ' inactif' : '') },
+      el('div', {}, el('b', { dir: 'auto' }, l.client), el('div', { class: 'note' }, `${l.lignes.length} ${t('lignes')}`, l.statut === 'annulee' ? ' · ' + t('annulee') : '')),
+      c && !l.partie && bouton(t('modifier'), () => commande(l, c)))) : vide());
+}
+
+function commande(l, c) {
+  const boite = el('div', {}), saisies = [];
+  const ajouter = (x) => {
+    const art = el('select', {}, c.articles.map((a) => el('option', { value: a.id }, `${designation(a)} (${a.unite})`)));
+    const qte = el('input', { type: 'text', inputmode: 'decimal', value: x.quantite ? nombre(x.quantite) : '' });
+    const prix = el('input', { type: 'text', inputmode: 'decimal', value: x.prix_unitaire ?? '' });
+    if (x.article_id) art.value = x.article_id; else prix.value = c.articles.find((a) => String(a.id) === art.value)?.prix ?? '';
+    art.addEventListener('change', () => { prix.value = c.articles.find((a) => String(a.id) === art.value)?.prix ?? ''; });
+    const s = { art, qte, prix };
+    const bloc = el('fieldset', {}, el('label', {}, t('article'), art), el('label', {}, t('quantite'), qte), el('label', {}, t('prix'), prix),
+      bouton(t('retirer'), () => { saisies.splice(saisies.indexOf(s), 1); bloc.remove(); }));
+    saisies.push(s); boite.append(bloc);
+  };
+  l.lignes.forEach(ajouter);
+  const annulee = el('input', { type: 'checkbox', checked: l.statut === 'annulee' });
+  montrer(titre(t('commandes')), formulaire([
+    choix('client_id', t('client'), c.clients.map((x) => [x.id, x.nom]), l.client_id ?? c.clients[0]?.id),
+    champ('date_livraison', t('date'), l.date_livraison, 'date'), boite, el('p', {}, bouton(t('ajouter_ligne'), () => ajouter({}))),
+    l.id && el('div', { class: 'coches' }, el('label', {}, annulee, ' ', t('annulee'))),
+  ], async (d) => {
+    await api('commandes.enregistrer', { ...d, id: l.id, annulee: annulee.checked, lignes: saisies.map((s) => ({ article_id: s.art.value, quantite: s.qte.value, prix_unitaire: s.prix.value })) });
+    jour = d.date_livraison;
+    await commandes();
+  }, () => commandes().catch(panne)));
+}
+
+/* ---------- Tournées (bureau) ---------- */
 async function tournees(message) {
   const liste = await api('tournees.liste', { date: jour });
+  const hors = ['gerant', 'planificateur'].includes(moi.role) ? await api('tournees.hors', { date: jour }) : [];
   const date = el('input', { type: 'date', value: jour, 'aria-label': t('date'), onchange: (e) => { if (e.target.value) { jour = e.target.value; tournees().catch(panne); } } });
-  const terrain = ['chauffeur', 'vendeur'].includes(moi.role);
-  montrer(titre(t(terrain ? 'ma_tournee' : 'tournees'), date,
+  const tous = liste.flatMap((x) => x.arrets), compte = (s) => tous.filter((a) => a.statut === s).length;
+  montrer(titre(t('tournees'), date,
     peutEcrire() && bouton(t('generer'), async () => {
       try { const r = await api('tournees.generer', { date: jour }); await tournees(`${t('creees')} ${r.creees}`); } catch (e) { panne(e); }
     }, 'fort')),
     message && el('p', { role: 'status' }, message),
+    hors.length > 0 && el('p', { class: 'erreur', dir: 'auto' }, `${t('hors_tournee')} ${hors.join(', ')}`),
+    tous.length > 0 && el('p', { class: 'note' }, ['livre', 'partiel', 'echec', 'prevu'].map((s) => `${t('arret_' + s)} : ${compte(s)}`).join(' · '),
+      ` · ${t('encaisse')} ${tous.reduce((s, a) => s + (+a.montant || 0), 0).toFixed(2)}`),
     liste.length ? liste.map((x) => el('div', { class: 'carte' },
       el('div', { class: 'ligne' }, el('b', { dir: 'auto' }, x.circuit), el('span', { class: 'note' }, t('statut_' + x.statut)),
-        peutEcrire() && x.statut === 'prevue' && bouton(t('modifier'), () => tournee(x).catch(panne))),
+        peutEcrire() && x.statut === 'prevue' && bouton(t('modifier'), () => tournee(x).catch(panne)),
+        peutEcrire() && x.statut === 'prevue' && bouton(t('partir'), async () => {
+          try { await api('tournees.partir', { id: x.id }); await tournees(); } catch (e) { panne(e); }
+        })),
       el('div', { class: 'note' }, [x.chauffeur, x.vehicule].filter(Boolean).join(' · ')),
-      el('ol', {}, x.arrets.map((a) => el('li', {}, el('span', { dir: 'auto' }, a.nom),
-        a.adresse && el('div', { class: 'note', dir: 'auto' }, a.adresse),
-        terrain && el('div', {}, a.telephone && el('a', { href: 'tel:' + a.telephone.replace(/[^+\d]/g, '') }, t('appeler')), ' ',
-          a.lat != null && a.lng != null && el('a', { href: `geo:${a.lat},${a.lng}?q=${a.lat},${a.lng}` }, t('itineraire')))))))) : vide());
+      el('ol', {}, x.arrets.map((a) => el('li', {},
+        el('div', { class: 'ligne' }, el('span', { dir: 'auto' }, a.nom), el('span', { class: 'puce s-' + a.statut }, t('arret_' + a.statut))),
+        a.lignes.map((l) => el('div', { class: 'note', dir: 'auto' }, `${l.livree != null ? nombre(l.livree) + ' / ' : ''}${nombre(l.prevue)} ${l.unite} · ${designation(l)}`
+          + (+l.rendue ? ` · ${t('retours')} ${nombre(l.rendue)}` : ''))),
+        a.motif && el('div', { class: 'note', dir: 'auto' }, `${t('motif_court')} : ${a.motif}`),
+        a.montant && el('div', { class: 'note' }, `${t('encaisse')} ${a.montant} (${t(a.mode)})`),
+        +a.signe > 0 && preuve(a)))))) : vide());
+}
+
+function preuve(a) {
+  const boite = el('div', { class: 'note' });
+  boite.append(bouton(t('preuve'), async () => {
+    try {
+      const r = await api('arrets.preuve', { id: a.id });
+      boite.replaceChildren(el('div', { dir: 'auto' }, `${a.signataire} · ${new Date(a.fait_le.replace(' ', 'T') + 'Z').toLocaleString()}`),
+        el('img', { src: r.signature, alt: t('signature'), class: 'signature' }));
+    } catch (e) { panne(e); }
+  }));
+  return boite;
 }
 
 async function tournee(x) {
@@ -174,6 +233,7 @@ async function tournee(x) {
 /* ---------- Navigation ---------- */
 function pages() {
   const r = moi.role, p = ['tournees'];
+  if (['gerant', 'planificateur', 'magasinier', 'caissier'].includes(r)) p.push('commandes');
   if (['gerant', 'planificateur'].includes(r)) p.push('circuits', 'clients', 'articles', 'vehicules');
   if (r === 'magasinier') p.push('clients', 'articles', 'vehicules');
   if (r === 'caissier') p.push('clients');
@@ -196,16 +256,22 @@ function rendre() {
   if (!moi) { ecranConnexion(); return; }
   if (!pages().includes(page)) page = 'tournees';
   $('qui').replaceChildren(el('span', { class: 'note', dir: 'auto' }, `${moi.societe_nom} · ${moi.nom} `), bouton(t('deconnexion'), async () => {
-    try { await api('deconnexion', {}); } catch { return; }
+    if ((await enFile()).some((x) => !x.refus)) { panne(new Error('envois_en_attente')); return; }
+    try { await api('deconnexion', {}); } catch (e) { panne(e); return; }
+    await oublier();
     moi = null; jeton = null; page = ''; rendre();
   }));
   const libelle = (p) => t(p === 'tournees' && ['chauffeur', 'vendeur'].includes(moi.role) ? 'ma_tournee' : p);
   $('menu').replaceChildren(...pages().map((p) => bouton(libelle(p), () => { page = p; rendre(); }, p === page ? 'actif' : '')));
-  ({ tournees, circuits }[page] ? { tournees, circuits }[page]() : fiches(page)).catch(panne);
+  const ecrans = { tournees: ['chauffeur', 'vendeur'].includes(moi.role) ? maTournee : tournees, commandes, circuits };
+  (ecrans[page] ? ecrans[page]() : fiches(page)).catch(panne);
 }
 
 async function demarrer() {
-  try { const r = await api('moi'); moi = r.moi; jeton = r.jeton; } catch { moi = null; }
+  try {
+    const r = await api('moi'); moi = r.moi; jeton = r.jeton;
+    if (moi) await ecrire('moi', moi);
+  } catch { moi = (await lire('moi').catch(() => null)) || null; } // sans réseau : dernier compte connecté sur cet appareil
   rendre();
 }
 

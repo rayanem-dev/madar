@@ -30,6 +30,7 @@ const DROITS = [
     'circuits' => [['gerant', 'planificateur'], ['gerant', 'planificateur']],
     'tournees' => [['gerant', 'planificateur', 'magasinier', 'caissier', 'chauffeur', 'vendeur'], ['gerant', 'planificateur']],
     'utilisateurs' => [['gerant'], ['gerant']],
+    'commandes' => [['gerant', 'planificateur', 'magasinier', 'caissier'], ['gerant', 'planificateur']],
 ];
 
 function exiger(array $moi, string $entite, bool $ecrire): void
@@ -301,8 +302,7 @@ function action(string $a, array $d, array $moi): mixed
                     LEFT JOIN {$p}vehicules v ON v.id = t.vehicule_id WHERE t.date_tournee = ?" . ($terrain ? ' AND t.chauffeur_id = ?' : '') . ' ORDER BY c.nom',
                 $terrain ? [$date, $moi['id']] : [$date])->fetchAll();
             foreach ($l as &$t) {
-                $t['arrets'] = q("SELECT a.id, a.client_id, a.statut, c.nom, c.adresse, c.telephone, c.lat, c.lng FROM {$p}arrets a
-                                  JOIN {$p}clients c ON c.id = a.client_id WHERE a.tournee_id = ? ORDER BY a.rang", [$t['id']])->fetchAll();
+                $t['arrets'] = arrets($p, $t);
             }
             return $l;
 
@@ -326,5 +326,5 @@ function action(string $a, array $d, array $moi): mixed
                 return ['id' => $id];
             });
     }
-    throw new Refus('introuvable', 404);
+    return action_livraison($a, $d, $moi);
 }
