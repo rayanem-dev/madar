@@ -86,7 +86,7 @@ Comme pour Mahd et Sijil : chaque client a ses propres tables (ou sa base). La t
 
 Chaque ligne créée sur le mobile porte un identifiant unique (UUID) généré par l'appareil.
 
-Le stock suivra le **format d'inventaire universel de Jard**, encore en définition : `mouvements_stock` sera ajustée à sa publication.
+Le stock suivra le format d'inventaire de Jard, `jard.inventaire` 1.0 (`docs/FORMAT-INVENTAIRE.md`, dépôt `rayanem-dev/jard`, branche `claude/dreamy-ritchie-32facy`) : `mouvements_stock` sera alignée dessus au moment du chargement.
 
 ## 7. Mode terrain (réseau faible ou absent)
 
