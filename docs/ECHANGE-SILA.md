@@ -1,49 +1,40 @@
-# Échange Sila ↔ Madar : format `jawladev.echange/1`
+# Échange Sila ↔ Madar : format `jd-echange/1`
 
-Proposition de Madar, **à valider avec la session Sila**. Rien n'est développé.
+Version fusionnée des propositions de Sila et de Madar, **en attente de la confirmation de Sila**. Rien n'est développé.
+
+## Liaison des comptes
+
+Le gérant génère une clé de liaison dans l'une des applications (identifiant de société, secret, adresse) et la colle dans l'autre, qui répond par un appel signé de vérification. Une clé par société liée, révocable, secret affiché une seule fois, jamais dans le dépôt.
 
 ## Transport et signature
 
-`POST /api/echange/v1/messages` chez le destinataire, HTTPS, JSON UTF-8. Une clé par paire (client Sila ↔ client Madar), jamais dans le dépôt.
+`POST /api/echange/v1/messages` chez le destinataire, HTTPS, JSON UTF-8.
 
-En-têtes : `X-JD-Cle` (identifiant de la clé), `X-JD-Heure` (secondes Unix, tolérance 300), `X-JD-Idem` (égal à `id`), `X-JD-Signature`.
+En-têtes : `X-JD-Societe` (identifiant de la clé), `X-JD-Horodatage` (secondes Unix, tolérance 300), `X-JD-Idem` (égal à `id`), `X-JD-Signature` = hexadécimal de HMAC-SHA256(secret, `POST\n<chemin>\n<horodatage>\n<idem>\n<sha256 hex du corps>`).
 
-`X-JD-Signature` = hexadécimal de HMAC-SHA256(clé, `POST\n<chemin>\n<heure>\n<idem>\n<sha256 hex du corps>`). À aligner sur `docs/API-ADMIN-APPS.md` de la vitrine si elle diffère.
-
-Réponses : `200` accepté (ou déjà reçu), `401` signature ou heure, `409` même `id` avec un corps différent, `422` message invalide. Sur erreur réseau ou `5xx`, l'émetteur réessaie avec le même `id`.
+Réponses : `200` accepté ou déjà reçu, `401` signature ou heure, `409` refus motivé (même `id` avec un autre corps, révision ancienne, arrêt déjà parti), `422` message invalide. Erreur réseau ou `5xx` : nouvel essai par file, même `id`. Refus : `{"erreur":{"code","message"}}`.
 
 ## Enveloppe
 
-| Champ | Type | |
+`format` (`"jd-echange/1"`), `evenement`, `id` (UUID du message), `emis_le` (ISO 8601 UTC), `commande`, `livraison` (messages `livraison.*`). Tous requis. Champ inconnu ignoré ; un ajout facultatif reste en version 1.
+
+| `evenement` | Sens | Effet |
 |---|---|---|
-| `format` | `"jawladev.echange/1"` | requis |
-| `type` | `commande.validee`, `commande.annulee`, `livraison.planifiee`, `livraison.faite`, `livraison.echec` | requis |
-| `id` | UUID du message | requis |
-| `emis_le` | date ISO 8601 UTC | requis |
-| `commande` | objet commande | requis |
-| `livraison` | objet livraison | messages `livraison.*` |
+| `commande.validee` | Sila → Madar | crée un arrêt |
+| `commande.modifiee` | Sila → Madar | remplace si `revision` plus grande et arrêt non parti |
+| `commande.annulee` | Sila → Madar | retire l'arrêt, refus si déjà parti |
+| `livraison.planifiee` | Madar → Sila | facultatif : date et tournée |
+| `livraison.faite` | Madar → Sila | résultat, y compris l'échec |
 
-Un champ inconnu est ignoré. Ajouter un champ facultatif garde la version 1 ; tout autre changement passe à la version 2.
+## Objets (R = requis)
 
-## Objets
+- **commande** : `id` UUID R, `numero` R, `revision` entier R, `client` R, `lignes` R, `devise` R, `montant_a_encaisser` R (chaîne, `"0.00"` si rien), `livraison_souhaitee` (date), `creneau` (`{"de","a"}`), `poids_kg`, `volume_m3`, `note`. Pour `commande.annulee` et `livraison.*` : `id` et `numero` seulement (plus `revision` pour l'annulation).
+- **client** : `id` UUID R, `nom` R, `adresse`, `telephone`, `position` (`{"lat","lng"}`).
+- **ligne** : `id` UUID R, `article` R (`id` UUID R, `designation` R, `reference`, `code_barres`), `quantite` R, `unite` R, `coefficient` R (unités de base par unité), `prix_unitaire` (seulement si un encaissement est attendu).
+- **livraison** (`faite`) : `statut` R (`complete`, `partielle`, `echouee`), `faite_le` R, `lignes` R (`id` de la ligne, `quantite_livree`, `quantite_rendue`), `motif` (R si `partielle` ou `echouee`), `encaissement` (`{"montant","mode"}`), `preuve` (`{"signataire","position"}` ; pas d'image en v1).
+- **livraison** (`planifiee`) : `date_prevue` R, `tournee`.
 
-**commande** : `ref` (chez Sila, requis), `date_souhaitee` (AAAA-MM-JJ ou null), `client`, `lignes`, `devise` (`DZD`), `a_encaisser` (booléen), `montant_a_encaisser` (chaîne décimale ou null), `note`.
-Pour `commande.annulee` et les messages `livraison.*`, seul `ref` est requis.
-
-**client** : `ref` (requis), `nom` (requis), `adresse`, `tel`, `gps` (`{"lat","lon"}` ou null).
-
-**article** : `ref` (requis), `code_barres`, `nom` (requis). L'identification de stock suivra le format d'inventaire de Jard.
-
-**ligne** : `ligne` (numéro dans la commande, requis), `article`, `quantite` (chaîne décimale), `unite`, `prix_unitaire` (chaîne décimale ou null).
-
-**livraison** : `ref` (chez Madar), `date_prevue`, `faite_le`, `statut` (`planifiee`, `livree`, `partielle`, `echec`), `motif` (requis si `echec`), `lignes` (`ligne`, `quantite_livree`, `quantite_rendue`), `encaissement` (`{"montant","mode"}` ou null), `preuve` (`{"signataire","heure","gps"}` ou null ; les images ne sont pas envoyées en v1).
-
-## Règles
-
-- Quantités et montants en chaînes décimales, jamais en nombres à virgule flottante.
-- Une commande (`ref`) donne un seul arrêt. Un nouveau `commande.validee` sur la même `ref` la remplace tant que le chargement n'a pas commencé ; ensuite `409`.
-- `commande.annulee` après livraison : `409`.
-- Clients et articles rapprochés par `ref` ; un inconnu est mis en attente de rapprochement.
+Quantités et montants en chaînes décimales. L'identification de stock suivra le format d'inventaire de Jard.
 
 ## À décider par le propriétaire
 
