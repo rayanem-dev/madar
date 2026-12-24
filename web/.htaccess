@@ -1,0 +1,40 @@
+# Modèle .htaccess d'une application publiée sur <nom>.jawladev.com (Apache / LiteSpeed, cPanel).
+# À copier à la racine du site publié. Remplacer l'icône ou les fichiers lus par la vitrine si besoin.
+
+# HTTPS obligatoire (certificat AutoSSL du sous-domaine actif).
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+<IfModule mod_headers.c>
+  # Toujours relire la page, le service worker, le manifeste et la version.
+  <FilesMatch "^(index\.html|sw\.js|version\.json|manifest\.json|app\.js|i18n\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # La vitrine https://jawladev.com lit la version (et l'icône) de l'application : cette seule origine est autorisée.
+  <FilesMatch "^(version\.json|icon-512\.png)$">
+    Header set Access-Control-Allow-Origin "https://jawladev.com"
+  </FilesMatch>
+</IfModule>
+
+# Pas de listing de dossiers.
+Options -Indexes
+
+# ---- Sécurité (norme JawlaDev, novembre 2026) : à garder dans chaque application ----
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  # Politique de contenu (CSP) : à adapter à l'application (scripts, images, API Apps Script) puis à tester avec le parcours complet.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+</IfModule>
+# Jamais de fichiers de travail, de sauvegardes ni de fichiers cachés servis au public.
+<FilesMatch "(^\.|\.(md|yml|yaml|sh|log|bak|sql|lock|env|map)$)">
+  Require all denied
+</FilesMatch>
+
+# Madar : code serveur et configuration jamais servis directement.
+RewriteRule ^src/ - [F]
+RewriteRule ^config(\.exemple)?\.php$ - [F]

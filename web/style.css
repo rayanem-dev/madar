@@ -1,0 +1,18 @@
+:root{--fond:#f4f6fa;--carte:#fff;--texte:#10243f;--doux:#56667d;--trait:#d9e0ea;--orange:#b35f04;
+  --bdp-accent:var(--orange);--bdp-on-accent:#fff;--bdp-card:var(--carte);--bdp-ink:var(--texte);--bdp-muted:var(--doux);--bdp-line:var(--trait);--bi-main:#10243f;--bi-accent2:#b35f04}
+:root[data-theme="dark"]{--fond:#0b1524;--carte:#132238;--texte:#e8edf5;--doux:#a3b3c9;--trait:#2a3f5e;--bi-main:#b35f04;--bi-accent2:#d6760c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--fond);color:var(--texte);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:var(--carte);border-bottom:3px solid var(--orange)}
+header img{border-radius:8px;background:#fff}header b{flex:1;white-space:nowrap}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px}nav:empty{display:none}
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:10px 14px 30px}
+button,input,select{font:inherit;color:var(--texte);background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:8px 11px;max-width:100%}
+button{cursor:pointer}button.fort,button.actif{background:var(--orange);border-color:var(--orange);color:#fff}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:12px;margin-bottom:10px}
+.ligne{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}.ligne h2{margin:0;font-size:20px}
+.note{color:var(--doux);font-size:14px}.erreur{color:#c2362b;font-weight:600}:root[data-theme="dark"] .erreur{color:#ff8b7f}
+.inactif{opacity:.55}label{display:block;margin-bottom:9px}label>input,label>select{display:block;width:100%;margin-top:3px}
+.coches{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.coches label{margin:0}
+ol{padding-inline-start:22px}ol li{margin-bottom:8px}
+.connexion{max-width:360px;margin:20px auto}.connexion button{width:100%}
+a{color:var(--orange)}:root[data-theme="dark"] a{color:#f0a24b}
