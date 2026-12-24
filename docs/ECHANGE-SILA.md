@@ -45,6 +45,6 @@ Pour `commande.annulee` et les messages `livraison.*`, seul `ref` est requis (l'
 - `commande.annulee` après livraison : `409`.
 - Clients et articles rapprochés par `ref` ; un inconnu est mis en attente de rapprochement.
 
-## À décider par le propriétaire
+## Créance entre applications liées
 
-Qui tient la créance quand les deux applications sont liées. Proposition de Sila : Sila tient le compte client, Madar remonte seulement l'encaissement.
+Sila tient le compte client ; Madar remonte seulement l'encaissement (décision du propriétaire, rapportée par la session Sila le 24/12/2026).

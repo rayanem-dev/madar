@@ -140,7 +140,7 @@ Le stock suivra le **format d'inventaire universel de Jard**, encore en définit
 - Correspondance des clients et des articles par `ref_externe` ; un inconnu est mis en attente de rapprochement, jamais créé en double en silence.
 - Arrêt placé dans la tournée du circuit du client ; sans circuit, il va dans « à planifier ».
 - Échec d'envoi : nouvelles tentatives, puis alerte au gérant.
-- Qui tient la créance quand Sila et Madar sont liés ? (à confirmer, pour ne pas compter la dette deux fois).
+- Créance quand Sila et Madar sont liés : Sila tient le compte client, Madar remonte seulement l'encaissement (décision rapportée par la session Sila).
 
 ## 9. Lots proposés
 
@@ -157,7 +157,7 @@ Le stock suivra le **format d'inventaire universel de Jard**, encore en définit
 3. Quelle preuve de livraison : signature, photo, code remis au client ?
 4. Encaissement : quels modes (espèces, chèque, virement) et faut-il bloquer au plafond de crédit ?
 5. Emballages consignés à suivre ?
-6. Liaison Sila : qui tient la créance, et la liaison fait-elle partie du premier lot ?
+6. La liaison Sila fait-elle partie du premier lot ?
 7. Carte et optimisation automatique de l'ordre des arrêts, ou ordre réglé à la main pour commencer ? (un service de cartographie peut demander une clé payante)
 8. Documents à imprimer, et faut-il une imprimante portable chez le chauffeur ?
 9. Le chauffeur utilise-t-il un téléphone de l'entreprise ou le sien ?
