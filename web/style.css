@@ -17,5 +17,8 @@ ol{padding-inline-start:22px}ol li{margin-bottom:8px}
 fieldset{border:1px solid var(--trait);border-radius:10px;margin:0 0 10px;min-width:0}
 .puce{border-radius:20px;padding:2px 9px;font-size:12px;background:var(--trait)}.s-livre{background:#1d7a48;color:#fff}.s-partiel{background:#9a5200;color:#fff}.s-echec{background:#a92f26;color:#fff}
 .signature{display:block;width:100%;max-width:420px;background:#fff;border:1px solid var(--trait);border-radius:8px;margin:4px 0;touch-action:none}
+.defile{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:start;padding:7px;border-bottom:1px solid var(--trait)}
+summary{cursor:pointer;font-weight:600}
+@media print{header,nav,#pied,button,.naim,#bdp-theme{display:none!important}body{background:#fff;color:#000}}
 .connexion{max-width:360px;margin:20px auto}.connexion button{width:100%}
 a{color:var(--orange)}:root[data-theme="dark"] a{color:#f0a24b}

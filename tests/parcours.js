@@ -8,7 +8,7 @@ const base = process.env.MADAR_URL;
     await p.waitForLoadState('networkidle');
     ecrans++;
     const r = await p.evaluate(() => {
-      const fixes = [...document.querySelectorAll('body *')].filter((e) => ['fixed', 'sticky'].includes(getComputedStyle(e).position))
+      const fixes = [...document.querySelectorAll('body *')].filter((e) => ['fixed', 'sticky'].includes(getComputedStyle(e).position) && getComputedStyle(e).pointerEvents !== 'none') // le décor des fêtes est traversé par les clics
         .map((e) => [e.id || e.className, e.getBoundingClientRect(), e]).filter(([, r]) => r.width && r.height);
       const heurts = [];
       fixes.forEach(([a, x, ea], i) => fixes.slice(i + 1).forEach(([c, y, ec]) => {

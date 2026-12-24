@@ -1,0 +1,62 @@
+/* ThemeDynamique : styles (voir themedynamique.js). Tout est décoratif (pointer-events:none) et s'arrête si « réduire les animations ».
+   Couleurs en variables : l'application peut les surcharger (option theme de monter(), ou ses propres variables --td-a, --td-b, --td-c, --td-flocon, --td-encre).
+   Pile de superposition : --td-z (4 par défaut) reste SOUS les fenêtres modales et infobulles de l'application (à mettre au-dessus de 4) ; la pastille boutoninstaller et le bas de page basdepage ne sont jamais recouverts. */
+:root{--td-a:#e8b04a;--td-b:#d98a5f;--td-c:#7cb7e0;--td-flocon:#ffffff;--td-encre:currentColor;--td-z:4}
+:root[data-td=hiver]{--td-a:#ffc857;--td-b:#e5584f;--td-c:#7cc4f2}
+:root[data-td=or]{--td-a:#e8b04a;--td-b:#f4d98b;--td-c:#c9962b}
+:root[data-td=vert]{--td-a:#6ccb8f;--td-b:#e8b04a;--td-c:#bfe8cc}
+:root[data-td=dz]{--td-a:#2fa66a;--td-b:#dce3ee;--td-c:#d5413a}
+:root[data-td=amazigh]{--td-a:#3c8dde;--td-b:#3fa86b;--td-c:#f2c230}
+
+/* vœux : une ligne fine sous l'en-tête (mode accueil seulement) */
+.td-voeux{margin:0;padding:7px 16px;text-align:center;font-size:.86rem;letter-spacing:.01em;color:inherit;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--td-a) 14%,transparent),transparent);display:flex;gap:10px;justify-content:center;align-items:center}
+.td-voeux b{font-weight:600}
+.td-voeux span{color:var(--td-a);font-size:.95em;animation:tdPulse 3.2s ease-in-out infinite}
+.td-voeux span:last-child{animation-delay:1.6s}
+
+/* mode travail : une seule ligne compacte (sous l'en-tête, ou dans l'en-tête avec voeux:'dans' : rien n'est poussé, rien n'est cliquable) */
+.td-voeux.td-compact{pointer-events:none;padding:2px 12px;font-size:.74rem;line-height:16px;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.td-voeux.td-compact b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.td-voeux.td-dans{position:absolute;left:50%;transform:translateX(-50%);bottom:1px;max-width:70%;padding:0 10px;background:none;pointer-events:none;z-index:var(--td-z)}
+
+/* guirlande : fil fin et petites ampoules, deux jeux en alternance ; posée sur le bord bas de l'en-tête (sinon en haut de l'écran) */
+.td-hote{position:relative}
+.td-guirlande{position:absolute;left:0;right:0;bottom:-7px;height:10px;pointer-events:none;z-index:var(--td-z);overflow:hidden}
+.td-guirlande.td-fixe{position:fixed;top:0;bottom:auto;height:9px;z-index:var(--td-z)}
+.td-guirlande::before,.td-guirlande::after{content:"";position:absolute;inset:0;
+  background:
+    linear-gradient(color-mix(in srgb,var(--td-encre) 30%,transparent),color-mix(in srgb,var(--td-encre) 30%,transparent)) 0 0/100% 1px no-repeat,
+    radial-gradient(circle at 12px 6px,var(--td-a) 0 2.5px,transparent 3.5px) 0 0/96px 10px repeat-x,
+    radial-gradient(circle at 60px 6px,var(--td-b) 0 2.5px,transparent 3.5px) 0 0/96px 10px repeat-x;
+  filter:drop-shadow(0 0 3px var(--td-a));opacity:.85;animation:tdTwinkle 3.4s ease-in-out infinite}
+.td-guirlande::after{background:
+    radial-gradient(circle at 36px 6px,var(--td-c) 0 2.5px,transparent 3.5px) 0 0/96px 10px repeat-x,
+    radial-gradient(circle at 84px 6px,var(--td-a) 0 2.5px,transparent 3.5px) 0 0/96px 10px repeat-x;
+  animation-delay:1.7s}
+/* mode travail : guirlande très discrète, un seul jeu, fixe */
+.td-guirlande.td-discret{height:8px}
+.td-guirlande.td-discret::before{opacity:.32;filter:none;animation:none}
+.td-guirlande.td-discret::after{display:none}
+.td-signe{position:absolute;inset-inline-end:10px;bottom:-12px;z-index:var(--td-z);font-size:.72rem;line-height:1;color:var(--td-a);opacity:.7;pointer-events:none}
+body>.td-signe{position:fixed;top:2px;bottom:auto}
+
+/* cadres (captures, panneaux) : anneau de lumières pointillé */
+.td-cadre{position:relative}
+.td-cadre::before{content:"";position:absolute;inset:-8px;border-radius:22px;border:3px dotted var(--td-a);pointer-events:none;opacity:.7;filter:drop-shadow(0 0 4px var(--td-a));animation:tdRing 4.2s ease-in-out infinite;z-index:0}
+:root[data-td-mode=travail] .td-cadre::before{opacity:.45;filter:drop-shadow(0 0 2px var(--td-a));border-width:2px;animation-duration:6s}
+
+/* neige et étoiles très légères du mode travail : plus lentes, plus transparentes */
+.td-neige.td-leger{opacity:.55}.td-neige.td-leger i{animation-duration:calc(var(--t) * 1.6)}
+.td-etoiles.td-leger{opacity:.6}
+/* neige et étoiles : jamais au-dessus des fenêtres ni des infobulles (z-index bas), jamais cliquables */
+.td-neige,.td-etoiles{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:var(--td-z)}
+.td-neige i{position:absolute;top:-12px;width:var(--s);height:var(--s);border-radius:50%;background:var(--td-flocon);border:1px solid rgb(120 150 200/.35);box-sizing:border-box;opacity:var(--o);animation:tdNeige var(--t) linear var(--d) infinite}
+.td-etoiles i{position:absolute;font-style:normal;font-size:var(--s);color:var(--td-a);opacity:0;text-shadow:0 0 6px var(--td-a);animation:tdEtoile var(--t) ease-in-out var(--d) infinite}
+
+@keyframes tdNeige{from{transform:translate(0,-5vh)}to{transform:translate(var(--w),108vh)}}
+@keyframes tdTwinkle{0%,100%{opacity:.35}50%{opacity:.95}}
+@keyframes tdRing{0%,100%{opacity:.45}50%{opacity:.9}}
+@keyframes tdPulse{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes tdEtoile{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:.85;transform:scale(1)}}
+@media(max-width:700px){.td-cadre::before{inset:-5px;border-width:2px}.td-voeux{font-size:.8rem;padding:6px 12px}.td-voeux.td-compact{font-size:.7rem;padding:2px 8px}}
+@media(prefers-reduced-motion:reduce){.td-guirlande::before,.td-guirlande::after,.td-cadre::before,:root[data-td-mode=travail] .td-cadre::before,.td-voeux span{animation:none}.td-neige,.td-etoiles{display:none}}

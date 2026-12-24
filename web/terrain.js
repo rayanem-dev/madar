@@ -4,8 +4,11 @@
 let base;
 function bd() {
   base ??= new Promise((ok, ko) => {
-    const r = indexedDB.open('madar', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('cache'); r.result.createObjectStore('file', { keyPath: 'corps.action_id' }); };
+    const r = indexedDB.open('madar', 2);
+    r.onupgradeneeded = () => {
+      for (const n of [...r.result.objectStoreNames]) r.result.deleteObjectStore(n);
+      r.result.createObjectStore('cache'); r.result.createObjectStore('file', { keyPath: 'id' }); r.result.createObjectStore('cles');
+    };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => ko(r.error);
   });
@@ -19,8 +22,27 @@ async function magasin(nom, mode, f) {
     tx.onerror = tx.onabort = () => ko(tx.error);
   });
 }
-const lire = (cle) => magasin('cache', 'readonly', (s) => s.get(cle));
-const ecrire = (cle, v) => magasin('cache', 'readwrite', (s) => s.put(v, cle));
+
+/* Tout ce qui est gardé est chiffré (AES-GCM) avec une clé non exportable propre à l'appareil :
+   une copie du stockage est illisible ; seul le code de l'application, dans ce navigateur, peut déchiffrer. */
+let cle;
+function cleAppareil() {
+  cle ??= (async () => {
+    const deja = await magasin('cles', 'readonly', (s) => s.get('cle'));
+    if (deja) return deja;
+    const neuve = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    try { await magasin('cles', 'readwrite', (s) => s.add(neuve, 'cle')); } catch { return magasin('cles', 'readonly', (s) => s.get('cle')); }
+    return neuve;
+  })();
+  return cle;
+}
+async function chiffrer(v) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv, c: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cleAppareil(), new TextEncoder().encode(JSON.stringify(v))) };
+}
+const dechiffrer = async (x) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: x.iv }, await cleAppareil(), x.c)));
+const lire = async (k) => { const x = await magasin('cache', 'readonly', (s) => s.get(k)); return x ? dechiffrer(x) : undefined; };
+const ecrire = async (k, v) => { const x = await chiffrer(v); return magasin('cache', 'readwrite', (s) => s.put(x, k)); };
 const oublier = () => magasin('cache', 'readwrite', (s) => s.clear());
 /* Seul un compte de terrain laisse des données dans l'appareil ; un autre compte (ou aucun) efface celles du précédent. */
 async function garderCompte() {
@@ -32,11 +54,21 @@ async function garderCompte() {
 
 /* File d'envoi : propre à chaque compte, envoyée dans l'ordre ; un refus du serveur est gardé et affiché. */
 const cleCompte = () => `${moi.societe}:${moi.id}`;
-const enFile = async () => (await magasin('file', 'readonly', (s) => s.getAll())).filter((x) => x.compte === cleCompte()).sort((a, b) => a.rang - b.rang);
-const effacerFile = async (file) => { for (const x of file) await magasin('file', 'readwrite', (s) => s.delete(x.corps.action_id)); };
-async function mettreEnFile(action, corps) {
-  await magasin('file', 'readwrite', (s) => s.put({ compte: cleCompte(), rang: Date.now(), action, corps: { ...corps, action_id: crypto.randomUUID() } }));
+async function enFile() {
+  const compte = cleCompte();
+  const l = (await magasin('file', 'readonly', (s) => s.getAll())).filter((x) => x.compte === compte).sort((a, b) => a.rang - b.rang);
+  return Promise.all(l.map(async (x) => ({ id: x.id, compte: x.compte, rang: x.rang, refus: x.refus, ...(await dechiffrer(x.secret)) })));
 }
+const effacerFile = async (file) => { for (const x of file) await magasin('file', 'readwrite', (s) => s.delete(x.id)); };
+async function mettreEnFile(action, corps) {
+  const id = crypto.randomUUID(), secret = await chiffrer({ action, corps: { ...corps, action_id: id } });
+  await magasin('file', 'readwrite', (s) => s.put({ id, compte: cleCompte(), rang: Date.now(), secret }));
+}
+const marquerRefus = async (id, refus) => {
+  const x = await magasin('file', 'readonly', (s) => s.get(id));
+  if (x) await magasin('file', 'readwrite', (s) => s.put({ ...x, refus }));
+};
+
 /* Après un démarrage sans réseau, le jeton manque : on le reprend avant tout envoi. */
 async function reprendreSession() {
   if (jeton || !moi) return;
@@ -56,10 +88,10 @@ function synchroniser() {
       if (x.refus) continue;
       try { await api(x.action, x.corps); } catch (e) {
         if (['reseau', 'session', 'serveur'].includes(e.message)) return;
-        await magasin('file', 'readwrite', (s) => s.put({ ...x, refus: e.message }));
+        await marquerRefus(x.id, e.message);
         continue;
       }
-      await magasin('file', 'readwrite', (s) => s.delete(x.corps.action_id));
+      await effacerFile([x]);
     }
   })().finally(() => { envoiEnCours = null; });
   return envoiEnCours;

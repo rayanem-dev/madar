@@ -1,0 +1,36 @@
+name: Android
+# Lancement manuel. Voir android/LISEZMOI.md.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Construire et signer
+        working-directory: android
+        env:
+          CLE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MDP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$CLE64" ] || { echo "::error::Clé de signature absente"; exit 1; }
+          echo "$CLE64" | base64 -d > ../madar.keystore
+          ./gradlew assembleRelease bundleRelease
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p 4 app/build/outputs/apk/release/app-release-unsigned.apk madar.apk
+          "$BT/apksigner" sign --ks ../madar.keystore --ks-key-alias madar --ks-pass env:MDP --key-pass env:MDP madar.apk
+          cp app/build/outputs/bundle/release/app-release.aab madar.aab
+          jarsigner -keystore ../madar.keystore -storepass:env MDP madar.aab madar
+          rm ../madar.keystore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madar-android
+          path: |
+            android/madar.apk
+            android/madar.aab

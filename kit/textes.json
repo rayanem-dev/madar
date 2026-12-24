@@ -1,0 +1,23 @@
+{
+ "fr": {"dir":"ltr","slogan":"Vos tournées, vos livraisons et vos créances au même endroit","intro":"Madar organise la distribution : circuits récurrents, commandes, chargement, livraisons signées, encaissements, créances et stock.",
+  "points":["Circuits récurrents : les tournées du jour se créent en un clic","Le chauffeur livre avec son téléphone, même sans réseau","Signature du client, retours et encaissement à chaque arrêt","Créances par client, relevé imprimable et remise de caisse","Stock du dépôt et des véhicules suivi automatiquement","Français, arabe et anglais ; ordinateur et téléphone"],
+  "cta":"Demandez votre évaluation gratuite","manuel":"Manuel d'utilisation","presentation":"Présentation",
+  "objet1":"Madar : organisez vos tournées de livraison","mail1":"Bonjour,\nVous livrez vos clients par tournées ? Madar rassemble les circuits, les commandes, les livraisons et l'argent encaissé.",
+  "objet2":"Madar : suivre la distribution et l'encaissement","mail2":"Bonjour,\nPour la direction : Madar montre chaque jour ce qui est livré, ce qui a échoué, ce qui est encaissé et ce que chaque client doit encore.",
+  "objet3":"Madar : votre évaluation gratuite vous attend","mail3":"Bonjour,\nJe reviens vers vous au sujet de Madar. Une évaluation gratuite permet de l'essayer avec vos propres tournées.",
+  "court":"Bonjour, Madar organise vos tournées, livraisons et créances. Évaluation gratuite : https://jawladev.com/#madar/essai"},
+ "en": {"dir":"ltr","slogan":"Your rounds, deliveries and receivables in one place","intro":"Madar runs distribution: recurring routes, orders, loading, signed deliveries, collections, receivables and stock.",
+  "points":["Recurring routes: the day’s rounds are created in one click","Drivers deliver with their phone, even without network","Customer signature, returns and collection at every stop","Receivables per customer, printable statement and cash handover","Warehouse and vehicle stock tracked automatically","French, Arabic and English; computer and phone"],
+  "cta":"Ask for your free evaluation","manuel":"User manual","presentation":"Presentation",
+  "objet1":"Madar: organise your delivery rounds","mail1":"Hello,\nDo you serve your customers in delivery rounds? Madar brings together routes, orders, deliveries and collected money.",
+  "objet2":"Madar: follow distribution and collections","mail2":"Hello,\nFor management: every day Madar shows what was delivered, what failed, what was collected and what each customer still owes.",
+  "objet3":"Madar: your free evaluation is waiting","mail3":"Hello,\nFollowing up about Madar. A free evaluation lets you try it with your own rounds.",
+  "court":"Hello, Madar organises your rounds, deliveries and receivables. Free evaluation: https://jawladev.com/#madar/essai"},
+ "ar": {"dir":"rtl","slogan":"جولاتكم وعمليات التسليم والديون في مكان واحد","intro":"ينظم مدار التوزيع: المسارات المتكررة والطلبيات والشحن والتسليم الموقع والتحصيل والديون والمخزون.",
+  "points":["مسارات متكررة: تنشأ جولات اليوم بنقرة واحدة","السائق يسلم بهاتفه حتى بدون اتصال","توقيع الزبون والمرتجعات والتحصيل في كل محطة","ديون كل زبون وكشف قابل للطباعة وتسليم الصندوق","متابعة تلقائية لمخزون المخزن والمركبات","العربية والفرنسية والإنجليزية؛ على الحاسوب والهاتف"],
+  "cta":"اطلبوا تقييمكم المجاني","manuel":"دليل الاستعمال","presentation":"عرض تقديمي",
+  "objet1":"مدار: نظموا جولات التسليم","mail1":"السلام عليكم،\nهل توزعون على زبائنكم في جولات؟ يجمع مدار المسارات والطلبيات والتسليم والأموال المحصلة.",
+  "objet2":"مدار: متابعة التوزيع والتحصيل","mail2":"السلام عليكم،\nللإدارة: يبين مدار كل يوم ما سلم وما تعذر وما حصل وما بقي على كل زبون.",
+  "objet3":"مدار: تقييمكم المجاني في انتظاركم","mail3":"السلام عليكم،\nأعود إليكم بخصوص مدار. يسمح التقييم المجاني بتجربته على جولاتكم.",
+  "court":"السلام عليكم، ينظم مدار جولاتكم وعمليات التسليم والديون. تقييم مجاني: https://jawladev.com/#madar/essai"}
+}

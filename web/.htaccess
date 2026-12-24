@@ -28,7 +28,7 @@ Options -Indexes
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
   # Politique de contenu (CSP) : à adapter à l'application (scripts, images, API Apps Script) puis à tester avec le parcours complet.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://naim.jawladev.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 </IfModule>
 # Jamais de fichiers de travail, de sauvegardes ni de fichiers cachés servis au public.
 <FilesMatch "(^\.|\.(md|yml|yaml|sh|log|bak|sql|lock|env|map)$)">
@@ -38,3 +38,10 @@ Options -Indexes
 # Madar : code serveur et configuration jamais servis directement.
 RewriteRule ^src/ - [F]
 RewriteRule ^config(\.exemple)?\.php$ - [F]
+
+# API d'administration JawlaDev (console de l'éditeur) : appels signés.
+RewriteRule ^jawla-admin/v1/(ping|clients|evaluation|licence|sauvegardes|sauvegarde|restauration)/?$ jawla-admin.php [L]
+RewriteRule ^jawla-admin/v1/sauvegardes/S[0-9]{14}[a-f0-9]{8}/fichier$ jawla-admin.php [L]
+RewriteRule ^jawla-admin/v1/telechargement/[a-f0-9]{32}$ jawla-admin.php [L]
+# Données (sauvegardes chiffrées, journaux) : jamais servies.
+RewriteRule ^data/ - [F]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/../web/src/base.php';
 require __DIR__ . '/../web/src/api.php';
 require __DIR__ . '/../web/src/livraisons.php';
+require __DIR__ . '/../web/src/gestion.php';
 
 $base = getenv('MADAR_URL');
 $n = 0;
@@ -168,6 +169,31 @@ verifie('tournée terminée', $a->ok('tournees.liste', ['date' => '2027-01-17'])
 verifie('preuve lue par le bureau', $a->ok('arrets.preuve', ['id' => $s1])['signature'] === $sig);
 verifie('preuve refusée au chauffeur', $d1b->appel('arrets.preuve', ['id' => $s1])[0] === 403);
 
+// ---- Lot 3 : créances, stock, caisse (suite de la tournée du 17 : 10 livrés + 4 sur 10, 1 rendu, 1000 encaissés) ----
+$s = $a->ok('creances.liste');
+$solde = array_column($s, 'solde', 'id');
+verifie('solde du client payant partiellement', abs($solde[$c2] + $solde[$c1] - 400) < 0.001);
+verifie('ancienneté calculée', in_array(0, array_column($s, 'jours'), true));
+$st = $a->ok('stock.liste')[0];
+verifie('dépôt : -20 chargés, +6 non livrés, +1 rendu', (float) $st['depot'] === -13.0 && (float) $st['embarque'] === 0.0);
+$a->ok('stock.mouvement', ['article_id' => $artId, 'type' => 'entree', 'quantite' => '100']);
+verifie('réception', (float) $a->ok('stock.liste')[0]['depot'] === 87.0);
+verifie('motif exigé pour la casse', $a->appel('stock.mouvement', ['article_id' => $artId, 'type' => 'sortie', 'quantite' => '1'])[0] === 422);
+$inv = $a->ok('stock.exporter');
+verifie('format jard.inventaire', $inv['format'] === 'jard.inventaire' && $inv['version'] === '1.0' && count($inv['mouvements']) > 4);
+$caisse = $a->ok('caisse.liste', ['date' => '2027-01-17'])[0];
+verifie('caisse attendue', (float) $caisse['attendu'] === 1000.0);
+$a->ok('caisse.remettre', ['id' => $caisse['id'], 'remis' => '990']);
+verifie('une seule remise', $a->appel('caisse.remettre', ['id' => $caisse['id'], 'remis' => '990'])[0] === 409);
+$a->ok('creances.regler', ['client_id' => $c2, 'montant' => '50', 'mode' => 'especes']);
+$e = $a->ok('creances.releve', ['client_id' => $c2])['lignes'];
+$dern = end($e);
+$a->ok('creances.annuler', ['id' => $dern['id']]);
+verifie('annulation unique', $a->appel('creances.annuler', ['id' => $dern['id']])[0] === 409);
+verifie('B ne voit aucune créance de A', $b->ok('creances.liste') === [] && $b->appel('creances.releve', ['client_id' => $c2])[0] === 404);
+verifie('chauffeur : ni créances ni stock', $d1b->appel('creances.liste', [])[0] === 403 && $d1b->appel('stock.liste', [])[0] === 403);
+verifie('magasinier : stock oui, créances non', $m->appel('stock.liste', [])[0] === 200 && $m->appel('creances.liste', [])[0] === 403);
+
 $b->ok('utilisateurs.enregistrer', ['identifiant' => 'livreur', 'nom' => 'livreur', 'role' => 'chauffeur', 'mot_de_passe' => 'essai-12345', 'actif' => true]);
 $a->ok('utilisateurs.enregistrer', ['id' => $ch1, 'identifiant' => 'chauffeur1', 'nom' => 'c', 'role' => 'chauffeur', 'actif' => false]);
 verifie('compte désactivé coupé tout de suite', $d1->appel('tournees.liste', ['date' => '2027-01-03'])[0] === 401);
@@ -178,6 +204,74 @@ for ($i = 0; $i < 8; $i++) {
     $f->connecte('DEMOB', 'gerant', 'faux-12345');
 }
 verifie('essais limités', $f->connecte('DEMOB', 'gerant') === 429);
+
+// ---- Lot 4 : console signée, sauvegardes, licences, démo ----
+function console_appel(string $methode, string $route, ?array $corps = null, ?string $idem = null, ?string $cle = null): array
+{
+    global $base;
+    $chemin = '/jawla-admin/v1/' . $route;
+    $c = $corps === null ? '' : json_encode($corps);
+    $t = time();
+    $n = bin2hex(random_bytes(16));
+    $sig = hash_hmac('sha256', "$methode\n$chemin\n$t\n$n\n" . hash('sha256', $c), $cle ?? getenv('JAWLA_ADMIN_KEY'));
+    $h = ["X-JD-Time: $t", "X-JD-Nonce: $n", "X-JD-Sig: $sig", 'Content-Type: application/json'];
+    if ($idem) {
+        $h[] = "X-JD-Idem: $idem";
+    }
+    $x = curl_init($base . $chemin);
+    curl_setopt_array($x, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_HTTPHEADER => $h] + ($methode === 'POST' ? [CURLOPT_POSTFIELDS => $c] : []));
+    $r = (string) curl_exec($x);
+    return [curl_getinfo($x, CURLINFO_RESPONSE_CODE), json_decode($r, true)];
+}
+verifie('console : mauvaise clé 401', console_appel('GET', 'clients', null, null, str_repeat('z', 40))[0] === 401);
+[$s, $j] = console_appel('GET', 'clients');
+verifie('console : liste des clients sans donnée métier', $s === 200 && count($j['clients']) === 2 && !str_contains(json_encode($j), 'Épicerie'));
+$idem = bin2hex(random_bytes(16));
+$corps = ['nom' => 'Société Essai', 'contact_email' => 'essai@example.org', 'jours' => 15];
+[$s, $j] = console_appel('POST', 'evaluation', $corps, $idem);
+verifie('évaluation créée', $s === 200 && $j['client']['licence']['statut'] === 'essai' && !isset($j['client']['mot_de_passe']));
+[$s2, $j2] = console_appel('POST', 'evaluation', $corps, $idem);
+verifie('même action : rien de refait', $s2 === 200 && $j2['client']['id'] === $j['client']['id'] && count(console_appel('GET', 'clients')[1]['clients']) === 3);
+verifie('jours hors bornes : 422', console_appel('POST', 'evaluation', ['jours' => 90] + $corps, bin2hex(random_bytes(16)))[0] === 422);
+$lic = fn(array $x) => console_appel('POST', 'licence', $x, bin2hex(random_bytes(16)));
+$lic(['id' => 'c2', 'action' => 'fin', 'date' => '2020-01-01']);
+$b2 = new Client();
+verifie('licence expirée : connexion possible', $b2->connecte('DEMOB', 'livreur') === 200);
+$b3 = new Client();
+$cles = q('DELETE FROM tentatives')->rowCount();
+$b3->connecte('DEMOB', 'gerant');
+verifie('licence expirée : lecture oui, écriture non', $b3->appel('clients.liste', [])[0] === 200 && $b3->appel('clients.enregistrer', ['nom' => 'x'])[1]['erreur'] === 'licence_expiree');
+$lic(['id' => 'c2', 'action' => 'suspendre']);
+verifie('suspendue : session coupée et connexion refusée', $b3->appel('clients.liste', [])[0] === 401 && (new Client())->connecte('DEMOB', 'gerant') === 403);
+$lic(['id' => 'c2', 'action' => 'reactiver']);
+$lic(['id' => 'c2', 'action' => 'prolonger', 'jours' => 30]);
+$jeton = str_repeat('a', 64);
+q('INSERT INTO invitations VALUES (?, 3, 1, ?)', [hash('sha256', $jeton), time() + 60]);
+$code3 = q('SELECT code FROM societes WHERE id = 3')->fetchColumn();
+$v = new Client();
+verifie('invitation : mot de passe choisi', $v->appel('invitation', ['jeton' => $jeton, 'mot_de_passe' => 'choisi-12345'])[0] === 200 && $v->connecte($code3, 'gerant', 'choisi-12345') === 200);
+verifie('invitation à usage unique', $v->appel('invitation', ['jeton' => $jeton, 'mot_de_passe' => 'autre-12345'])[0] === 404);
+
+$g = new Client();
+$g->connecte('DEMOA', 'gerant');
+$sv = $g->ok('sauvegardes.creer');
+$avant = count($g->ok('clients.liste'));
+$g->ok('clients.enregistrer', ['nom' => 'Ajouté après la sauvegarde', 'actif' => true]);
+verifie('téléchargement de sa sauvegarde', str_starts_with((string) base64_decode($g->ok('sauvegardes.lien', ['id' => $sv['id']])['contenu']), 'SBK1'));
+verifie('mauvaise confirmation refusée', $g->appel('sauvegardes.restaurer', ['id' => $sv['id'], 'confirme' => 'non'])[0] === 409);
+$g->ok('sauvegardes.restaurer', ['id' => $sv['id'], 'confirme' => 'DEMOA']);
+verifie('restauration de son espace', count($g->ok('clients.liste')) === $avant);
+$o = new Client();
+$o->connecte($code3, 'gerant', 'choisi-12345');
+verifie('sauvegarde d’une autre société inaccessible', $o->appel('sauvegardes.restaurer', ['id' => $sv['id'], 'confirme' => $code3])[0] !== 200 && $o->appel('sauvegardes.lien', ['id' => $sv['id']])[0] !== 200);
+[$s, $j] = console_appel('POST', 'sauvegarde', ['espace' => 'tous', 'type' => 'auto'], bin2hex(random_bytes(16)));
+verifie('console : sauvegarde de tous les espaces', $s === 200 && count($j['sauvegardes']) === 4 && $j['echecs'] === []);
+
+$dm = new Client();
+verifie('démo / demo', $dm->connecte('DEMO', 'demo', 'demo') === 200);
+verifie('données de démonstration', count($dm->ok('clients.liste')) === 3 && count($dm->ok('tournees.liste', ['date' => gmdate('Y-m-d')])) === 1);
+verifie('démo : comptes et sauvegardes bloqués', $dm->appel('sauvegardes.liste', [])[0] === 403 && $dm->appel('utilisateurs.enregistrer', [])[0] === 403);
+verifie('démo absente de la console', count(console_appel('GET', 'clients')[1]['clients']) === 3);
 
 echo "$n vérifications, $ko échec(s)\n";
 exit($ko ? 1 : 0);

@@ -45,3 +45,18 @@ Faits pour avancer sans les réponses aux questions du cahier (§ 10). Tous sont
 
 ## Pas encore fait
 Créances, stock et chargement, remise de caisse, vente ambulante, console éditeur et route signée, sauvegardes, aide Naïm, décor de fêtes, déploiement FTPS, application Android. Le `.htaccess` n'a pas été essayé sur un vrai hébergement, ni le mode hors réseau sur un vrai téléphone.
+
+## Lots 3 et 4 (24/12) : choix par défaut à confirmer
+
+- Créances : dette créée seulement si toutes les lignes livrées ont un prix ; ancienneté au plus ancien impayé ; une erreur se corrige par une écriture inverse (gérant, une seule fois) ; plafond signalé, sans blocage.
+- Stock : départ = chargement depuis le dépôt, fin de tournée = retour du reste ; export `jard.inventaire` 1.0 (format encore en projet).
+- Caisse : une seule remise par tournée terminée.
+- Licence expirée : consultation seulement, mais les livraisons en cours restent enregistrables ; suspendue : connexion refusée.
+- Démonstration `demo` / `demo` (code société `DEMO`) : refaite au premier accès de chaque jour, sans sauvegardes ni gestion des comptes.
+- Téléphone : file d'envoi et copie locale chiffrées (AES-GCM, clé non exportable du navigateur). Cela protège une copie du stockage, pas un téléphone déverrouillé sur lequel l'application reste connectée.
+
+## Ce qui n'est pas fait ou pas essayé
+
+- Vente ambulante (vente directe depuis le véhicule) ; liaison avec Sila (format écrit, non codé).
+- Jamais essayé : hébergement réel et `.htaccess`, envoi réel d'e-mail, téléphone réel, workflows GitHub, construction Android.
+- Arabe à faire relire.

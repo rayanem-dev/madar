@@ -30,6 +30,8 @@ const DROITS = [
     'circuits' => [['gerant', 'planificateur'], ['gerant', 'planificateur']],
     'tournees' => [['gerant', 'planificateur', 'magasinier', 'caissier', 'chauffeur', 'vendeur'], ['gerant', 'planificateur']],
     'utilisateurs' => [['gerant'], ['gerant']],
+    'creances' => [['gerant', 'planificateur', 'caissier'], ['gerant', 'caissier']],
+    'stock' => [['gerant', 'planificateur', 'magasinier'], ['gerant', 'magasinier']],
     'commandes' => [['gerant', 'planificateur', 'magasinier', 'caissier'], ['gerant', 'planificateur']],
 ];
 
@@ -211,6 +213,10 @@ function action(string $a, array $d, array $moi): mixed
             if ($id === $moi['id'] && ($role !== 'gerant' || !$actif)) {
                 throw new Refus('dernier_gerant');
             }
+            $limite = q('SELECT limite FROM societes WHERE id = ?', [$moi['societe']])->fetchColumn();
+            if ($actif && $limite && (int) q("SELECT COUNT(*) FROM {$p}utilisateurs WHERE actif = 1 AND id <> ?", [$id])->fetchColumn() >= $limite) {
+                throw new Refus('limite_utilisateurs', 409);
+            }
             if ($id) {
                 un("{$p}utilisateurs", $id);
                 q("UPDATE {$p}utilisateurs SET identifiant = ?, nom = ?, role = ?, actif = ? WHERE id = ?", [$ident, $nom, $role, $actif, $id]);
@@ -326,5 +332,36 @@ function action(string $a, array $d, array $moi): mixed
                 return ['id' => $id];
             });
     }
+    if (str_starts_with($a, 'sauvegardes.')) {
+        return action_sauvegardes($a, $d, $moi);
+    }
+    if (preg_match('/^(creances|stock|caisse)\./', $a)) {
+        return action_gestion($a, $d, $moi);
+    }
     return action_livraison($a, $d, $moi);
+}
+
+/** L'entreprise cliente : liste, sauvegarde manuelle, téléchargement et restauration de SON espace seulement. */
+function action_sauvegardes(string $a, array $d, array $moi): mixed
+{
+    if ($moi['role'] !== 'gerant') {
+        throw new Refus('interdit', 403);
+    }
+    $code = (string) q('SELECT code FROM societes WHERE id = ?', [$moi['societe']])->fetchColumn();
+    try {
+        switch ($a) {
+            case 'sauvegardes.liste':
+                return Sauvegardes::lister($code);
+            case 'sauvegardes.creer':
+                return Sauvegardes::creer($code, 'manuelle', 'gerant');
+            case 'sauvegardes.lien':
+                $f = Sauvegardes::fichier((string) ($d['id'] ?? ''), $code);
+                return ['nom' => $f['nom'], 'contenu' => $f['base64']];
+            case 'sauvegardes.restaurer':
+                return Sauvegardes::restaurer((string) ($d['id'] ?? ''), $code, (string) ($d['confirme'] ?? ''), 'gerant');
+        }
+    } catch (SauvegardesErreur $e) {
+        throw new Refus(['CONFIRMATION' => 'confirmation', 'INTROUVABLE' => 'introuvable'][$e->errCode] ?? 'sauvegarde_refusee', 409);
+    }
+    throw new Refus('introuvable', 404);
 }

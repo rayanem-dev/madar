@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 const ROLES = ['gerant', 'planificateur', 'magasinier', 'chauffeur', 'vendeur', 'caissier'];
 const ROLES_TERRAIN = ['chauffeur', 'vendeur'];
+const TABLES_SOCIETE = ['utilisateurs', 'clients', 'articles', 'vehicules', 'circuits', 'circuit_clients', 'tournees', 'arrets', 'commandes', 'commande_lignes',
+    'livraison_lignes', 'ecritures', 'mouvements', 'remises', 'actions', 'journal'];
+
+function conf(string $cle, mixed $defaut = null): mixed
+{
+    return config()[$cle] ?? (getenv('MADAR_' . strtoupper($cle)) ?: $defaut);
+}
 
 function config(): array
 {
@@ -59,7 +66,9 @@ function schema_commun(): void
 {
     $f = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     q('CREATE TABLE IF NOT EXISTS societes (id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(32) NOT NULL UNIQUE,
-        nom VARCHAR(120) NOT NULL, actif TINYINT NOT NULL DEFAULT 1, cree_le DATETIME NOT NULL)' . $f);
+        nom VARCHAR(120) NOT NULL, actif TINYINT NOT NULL DEFAULT 1, cree_le DATETIME NOT NULL, type VARCHAR(12) NOT NULL DEFAULT \'gratuit\',
+        statut VARCHAR(12) NOT NULL DEFAULT \'actif\', fin DATE, limite INT, contact_email VARCHAR(190), derniere_connexion DATETIME, note VARCHAR(40))' . $f);
+    q('CREATE TABLE IF NOT EXISTS invitations (empreinte CHAR(64) PRIMARY KEY, societe_id INT NOT NULL, utilisateur_id INT NOT NULL, expire INT NOT NULL)' . $f);
     q('CREATE TABLE IF NOT EXISTS tentatives (cle CHAR(64) NOT NULL, le INT NOT NULL, KEY (cle, le))' . $f);
 }
 
@@ -92,6 +101,11 @@ function schema_societe(int $id): void
             prix_unitaire DECIMAL(14,2), KEY (commande_id)',
         'livraison_lignes' => 'id INT AUTO_INCREMENT PRIMARY KEY, arret_id INT NOT NULL, article_id INT NOT NULL, prevue DECIMAL(12,3) NOT NULL,
             prix_unitaire DECIMAL(14,2), livree DECIMAL(12,3), rendue DECIMAL(12,3), KEY (arret_id)',
+        'ecritures' => 'id INT AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL UNIQUE, client_id INT NOT NULL, debit DECIMAL(14,2) NOT NULL,
+            credit DECIMAL(14,2) NOT NULL, cause VARCHAR(20) NOT NULL, mode VARCHAR(12), arret_id INT, annule_id INT UNIQUE, par INT, le DATETIME NOT NULL, KEY (client_id)',
+        'mouvements' => 'id INT AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL UNIQUE, article_id INT NOT NULL, quantite DECIMAL(12,3) NOT NULL, type VARCHAR(12) NOT NULL,
+            nature VARCHAR(20) NOT NULL, de INT, vers INT, motif VARCHAR(160) NOT NULL DEFAULT \'\', origine VARCHAR(40), par INT, le DATETIME NOT NULL, KEY (article_id)',
+        'remises' => 'tournee_id INT PRIMARY KEY, remis DECIMAL(14,2) NOT NULL, par INT, le DATETIME NOT NULL',
         'actions' => 'uuid CHAR(36) PRIMARY KEY, utilisateur_id INT NOT NULL, le DATETIME NOT NULL',
         'journal' => 'id INT AUTO_INCREMENT PRIMARY KEY, utilisateur_id INT, action VARCHAR(60) NOT NULL, cible INT, le DATETIME NOT NULL',
     ];

@@ -1,0 +1,55 @@
+name: Publier sur madar.jawladev.com (FTPS)
+# Lancement MANUEL uniquement : rien n'est publié sans l'accord du propriétaire.
+# Secrets : FTP_USERNAME, FTP_PASSWORD, DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, JAWLA_ADMIN_KEY (32 caractères ou plus), MADAR_BACKUP_KEY (32 ou plus)
+# Variables : FTP_DIR (obligatoire), DATA_DIR (conseillé : dossier hors du site), ANDROID_SHA256 (facultatif)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ftp-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier les réglages
+        env:
+          FTP_DIR: ${{ vars.FTP_DIR }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          CLE: ${{ secrets.JAWLA_ADMIN_KEY }}
+          SAUV: ${{ secrets.MADAR_BACKUP_KEY }}
+        run: |
+          if [ -z "$FTP_DIR" ]; then echo "::error::La variable FTP_DIR est vide"; exit 1; fi
+          if [ -z "$DB_NAME" ] || [ ${#CLE} -lt 32 ] || [ ${#SAUV} -lt 32 ]; then echo "::error::DB_NAME, JAWLA_ADMIN_KEY ou MADAR_BACKUP_KEY manquant ou trop court"; exit 1; fi
+      - uses: actions/checkout@v4
+      - name: Sauvegarde avant déploiement (ignorée tant que le site n'est pas en ligne)
+        env:
+          CLE: ${{ secrets.JAWLA_ADMIN_KEY }}
+        run: php outils/sauvegarde-distante.php https://madar.jawladev.com
+      - name: Préparer le site
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          CLE: ${{ secrets.JAWLA_ADMIN_KEY }}
+          SAUV: ${{ secrets.MADAR_BACKUP_KEY }}
+          DATA_DIR: ${{ vars.DATA_DIR }}
+          ANDROID_SHA256: ${{ vars.ANDROID_SHA256 }}
+        run: |
+          mkdir _site && git archive HEAD web | tar -x --strip-components=1 -C _site
+          rm _site/config.exemple.php
+          php outils/ecrire-config.php _site
+      - name: Envoyer sur l'hébergement
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ftps2.fi.cloudlogin.co
+          protocol: ftps
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./_site/
+          server-dir: ${{ vars.FTP_DIR }}
+          exclude: |
+            data/**
+            themedynamique.json

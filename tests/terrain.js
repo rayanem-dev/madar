@@ -56,6 +56,9 @@ const base = process.env.MADAR_URL;
   await d.p.getByRole('button', { name: 'Déconnexion' }).click();
   await d.p.waitForFunction(() => /Envoyez d’abord/.test(document.querySelector('#vue').textContent), null, { timeout: 8000 });
 
+  const brut = await d.p.evaluate(async () => JSON.stringify([await magasin('cache', 'readonly', (s) => s.getAll()), await magasin('file', 'readonly', (s) => s.getAll())]));
+  assert.ok(!/Exemple|M\. |data:image|chauffeur2/.test(brut), 'stockage chiffré');
+
   await d.p.reload(); // hors réseau : l'application et la tournée viennent de l'appareil
   await d.p.waitForSelector('#menu button');
   await jour(d.p, '2027-01-31').catch(() => {});

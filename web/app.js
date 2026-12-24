@@ -1,7 +1,8 @@
 'use strict';
 /* Interface : aucun innerHTML, tout le texte passe par des nœuds. */
-const VERSION = '2026.12.24.3';
+const VERSION = '2026.12.24.4';
 let LANGUE = 0, moi = null, jeton = null, page = '', jour = aujourdhui();
+let invitation = /^#invitation=([a-f0-9]{64})$/.exec(location.hash)?.[1] ?? null;
 
 const t = (cle) => (TEXTES[cle] ? TEXTES[cle][LANGUE] : cle);
 const $ = (id) => document.getElementById(id);
@@ -230,6 +231,105 @@ async function tournee(x) {
   }, () => tournees().catch(panne)));
 }
 
+/* ---------- Créances, caisse, stock, sauvegardes ---------- */
+const table = (tetes, lignes) => el('div', { class: 'carte defile' }, el('table', {}, el('tr', {}, tetes.map((h) => el('th', {}, h))), lignes.map((l) => el('tr', {}, l.map((c) => el('td', { dir: 'auto' }, c))))));
+const argent = (v) => (+v).toFixed(2);
+const modes = () => ['especes', 'cheque', 'virement'].map((m) => [m, t(m)]);
+const peutEncaisser = () => ['gerant', 'caissier'].includes(moi.role);
+const quand = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString();
+
+async function creances() {
+  const l = await api('creances.liste', {});
+  montrer(titre(t('creances'), peutEncaisser() && bouton(t('nouveau_reglement'), () => reglement().catch(panne), 'fort'), bouton(t('caisse'), () => caisse().catch(panne))),
+    l.length ? table([t('client'), t('solde'), t('anciennete'), t('plafond'), ''], l.map((c) => [c.nom, argent(c.solde), c.jours == null ? '' : `${c.jours} ${t('jours_court')}`,
+      c.plafond == null ? '' : el('span', { class: 'puce' + (c.solde > +c.plafond ? ' s-echec' : '') }, argent(c.plafond)),
+      bouton(t('releve'), () => releve(c.id).catch(panne))])) : vide());
+}
+
+async function reglement() {
+  const l = await api('creances.liste', {});
+  montrer(titre(t('nouveau_reglement')), formulaire([choix('client_id', t('client'), l.map((c) => [c.id, `${c.nom} (${argent(c.solde)})`]), l[0]?.id),
+    champ('montant', t('montant'), ''), choix('mode', t('mode'), modes(), 'especes')],
+  async (d) => { await api('creances.regler', d); await creances(); }, () => creances().catch(panne)));
+}
+
+async function releve(id) {
+  const r = await api('creances.releve', { client_id: id });
+  let solde = 0;
+  montrer(titre(`${t('releve')} : ${r.client}`, bouton(t('imprimer'), () => window.print(), 'fort'), bouton(t('retour'), () => creances().catch(panne))),
+    table([t('date'), t('operation'), t('debit'), t('credit'), t('solde'), ''], r.lignes.map((e) => {
+      solde += e.debit - e.credit;
+      return [quand(e.le), t('cause_' + e.cause) + (e.mode ? ` (${t(e.mode)})` : ''), +e.debit ? argent(e.debit) : '', +e.credit ? argent(e.credit) : '', argent(solde),
+        moi.role === 'gerant' && !e.annule_id && !+e.annulee && bouton(t('annuler_ecriture'), async () => {
+          if (!window.confirm(t('confirmer_annulation'))) return;
+          try { await api('creances.annuler', { id: e.id }); await releve(id); } catch (x) { panne(x); }
+        })];
+    })));
+}
+
+async function caisse() {
+  const l = await api('caisse.liste', { date: jour });
+  const date = el('input', { type: 'date', value: jour, 'aria-label': t('date'), onchange: (e) => { if (e.target.value) { jour = e.target.value; caisse().catch(panne); } } });
+  montrer(titre(t('caisse'), date, bouton(t('retour'), () => creances().catch(panne))),
+    l.length ? l.map((x) => el('div', { class: 'carte' }, el('b', { dir: 'auto' }, x.circuit), el('div', { class: 'note' }, `${x.chauffeur ?? ''} · ${t('statut_' + x.statut)}`),
+      el('p', {}, `${t('attendu')} ${argent(x.attendu)}`, x.remis != null && ` · ${t('remis')} ${argent(x.remis)} · ${t('ecart')} ${argent(x.remis - x.attendu)}`),
+      x.remis == null && x.statut === 'terminee' && peutEncaisser() && formulaire([champ('remis', t('remis'), argent(x.attendu))],
+        async (d) => { await api('caisse.remettre', { id: x.id, ...d }); await caisse(); }))) : vide());
+}
+
+async function stock() {
+  const l = await api('stock.liste', {});
+  const ecrire = ['gerant', 'magasinier'].includes(moi.role);
+  montrer(titre(t('stock'), ecrire && bouton(t('mouvement'), () => mouvement(l), 'fort'), bouton(t('exporter'), async () => {
+    try { telecharger('madar-inventaire.json', new Blob([JSON.stringify(await api('stock.exporter', {}), null, 2)], { type: 'application/json' })); } catch (e) { panne(e); }
+  })), l.length ? table([t('article'), t('depot'), t('embarque')], l.map((a) => [`${designation(a)} (${a.unite})`, nombre(a.depot), nombre(a.embarque)])) : vide());
+}
+
+function mouvement(l) {
+  montrer(titre(t('mouvement')), formulaire([choix('article_id', t('article'), l.map((a) => [a.id, designation(a)]), l[0]?.id),
+    choix('type', t('operation'), ['entree', 'sortie', 'ajout', 'retrait'].map((x) => [x, t('mvt_' + x)]), 'entree'), champ('quantite', t('quantite'), ''), champ('motif', t('motif_stock'), '')],
+  async (d) => { await api('stock.mouvement', d); await stock(); }, () => stock().catch(panne)));
+}
+
+function telecharger(nom, blob) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: nom });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function sauvegardes(message) {
+  if (moi.demo) { montrer(titre(t('sauvegardes')), el('p', { class: 'note' }, t('demo_indisponible'))); return; }
+  const l = await api('sauvegardes.liste', {});
+  montrer(titre(t('sauvegardes'), bouton(t('sauvegarder'), async () => {
+    try { await api('sauvegardes.creer', {}); await sauvegardes(); } catch (e) { panne(e); }
+  }, 'fort')), message && el('p', { role: 'status' }, message),
+  l.length ? l.map((s) => el('div', { class: 'carte ligne' }, el('span', {}, `${new Date(s.date).toLocaleString()} · ${t('sauv_' + s.type)}`),
+    el('span', {}, bouton(t('telecharger'), async () => {
+      try { const f = await api('sauvegardes.lien', { id: s.id }); telecharger(f.nom, new Blob([Uint8Array.from(atob(f.contenu), (c) => c.charCodeAt(0))])); } catch (e) { panne(e); }
+    }), ' ', bouton(t('restaurer'), () => restauration(s))))) : vide());
+}
+
+function restauration(s) {
+  montrer(titre(t('restaurer')), el('p', { class: 'erreur' }, t('avertir_restauration')),
+    formulaire([champ('confirme', t('taper_code'), '')], async (d) => { await api('sauvegardes.restaurer', { id: s.id, ...d }); await sauvegardes(t('restauree')); }, () => sauvegardes().catch(panne)));
+}
+
+/* ---------- Aide (même source que naim-kb.json) ---------- */
+async function aide() {
+  const l = ['fr', 'en', 'ar'][LANGUE];
+  montrer(titre(t('aide')), AIDE.filter((x) => moi.role === 'gerant' || x.audience === 'utilisateur')
+    .map((x) => el('details', { class: 'carte', id: x.id }, el('summary', {}, x[l][0]), el('p', {}, x[l][1]))));
+}
+
+/* Lien d'invitation reçu par e-mail : choix du mot de passe. */
+function ecranInvitation(valeur) {
+  montrer(el('div', { class: 'connexion' }, el('h2', {}, t('choisir_mdp')), formulaire([champ('mot_de_passe', t('mot_de_passe'), '', 'password')], async (d) => {
+    await api('invitation', { jeton: valeur, ...d });
+    history.replaceState(null, '', location.pathname);
+    invitation = null; rendre();
+  })));
+}
+
 /* ---------- Navigation ---------- */
 function pages() {
   const r = moi.role, p = ['tournees'];
@@ -237,7 +337,10 @@ function pages() {
   if (['gerant', 'planificateur'].includes(r)) p.push('circuits', 'clients', 'articles', 'vehicules');
   if (r === 'magasinier') p.push('clients', 'articles', 'vehicules');
   if (r === 'caissier') p.push('clients');
-  if (r === 'gerant') p.push('utilisateurs');
+  if (['gerant', 'planificateur', 'caissier'].includes(r)) p.push('creances');
+  if (['gerant', 'planificateur', 'magasinier'].includes(r)) p.push('stock');
+  if (r === 'gerant') p.push('utilisateurs', 'sauvegardes');
+  p.push('aide');
   return p;
 }
 function panne(e) { if (moi) montrer(el('p', { class: 'erreur', role: 'alert' }, t(e.message))); }
@@ -253,7 +356,9 @@ function ecranConnexion() {
 }
 
 function rendre() {
+  if (invitation) { $('menu').replaceChildren(); ecranInvitation(invitation); return; }
   if (!moi) { ecranConnexion(); return; }
+  if (location.hash.startsWith('#aide/')) page = 'aide';
   if (!pages().includes(page)) page = 'tournees';
   $('qui').replaceChildren(el('span', { class: 'note', dir: 'auto' }, `${moi.societe_nom} · ${moi.nom} `), bouton(t('deconnexion'), async () => {
     const file = await enFile();
@@ -266,8 +371,9 @@ function rendre() {
   }));
   const libelle = (p) => t(p === 'tournees' && ['chauffeur', 'vendeur'].includes(moi.role) ? 'ma_tournee' : p);
   $('menu').replaceChildren(...pages().map((p) => bouton(libelle(p), () => { page = p; rendre(); }, p === page ? 'actif' : '')));
-  const ecrans = { tournees: ['chauffeur', 'vendeur'].includes(moi.role) ? maTournee : tournees, commandes, circuits };
+  const ecrans = { tournees: ['chauffeur', 'vendeur'].includes(moi.role) ? maTournee : tournees, commandes, circuits, creances, stock, sauvegardes, aide };
   (ecrans[page] ? ecrans[page]() : fiches(page)).catch(panne);
+  if (moi.licence === 'expire') $('qui').append(el('span', { class: 'erreur' }, ' ' + t('licence_expiree')));
 }
 
 async function demarrer() {
@@ -297,3 +403,5 @@ if (navigator.serviceWorker?.controller) {
 }
 BoutonInstaller.monter({ cible: '#installer', icone: 'icon-192.png', langue: ['fr', 'en', 'ar'][LANGUE], serviceWorker: 'sw.js' });
 demarrer();
+Naim.monter({ app: 'madar', nomApp: 'Madar' });
+ThemeDynamique.monter({ mode: 'travail', intensite: 'legere', entete: '#barre' });

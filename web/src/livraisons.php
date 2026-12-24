@@ -120,6 +120,7 @@ function terminer_arret(string $p, array $d, array $moi): array
     $h = $h !== false && $h <= time() + 600 && $h > time() - 7 * 86400 ? $h : time();
     q("UPDATE {$p}arrets SET statut = ?, motif = ?, signataire = ?, signature = ?, montant = ?, mode = ?, lat = ?, lng = ?, fait_le = ? WHERE id = ?",
         [$statut, $motif, $signataire, $signature, $montant, $mode, $lat, $lng, gmdate('Y-m-d H:i:s', $h), $a['id']]);
+    effets_arret($p, $t, $a, $montant === null ? null : (float) $montant, $mode, $moi['id']);
     journal($moi, 'arret.' . $statut, (int) $a['id']);
     return ['statut' => $statut];
 }
@@ -201,6 +202,7 @@ function action_livraison(string $a, array $d, array $moi): mixed
                    JOIN {$p}commandes co ON co.client_id = a.client_id AND co.date_livraison = ? AND co.statut = 'validee'
                    JOIN {$p}commande_lignes cl ON cl.commande_id = co.id WHERE a.tournee_id = ? ORDER BY cl.id", [$t['date_tournee'], $t['id']]);
                 q("UPDATE {$p}tournees SET statut = 'en_route' WHERE id = ?", [$t['id']]);
+                stock_depart($p, $t, $moi['id']);
                 journal($moi, $a, (int) $t['id']);
                 return ['id' => (int) $t['id']];
             });
@@ -222,6 +224,7 @@ function action_livraison(string $a, array $d, array $moi): mixed
                     throw new Refus('arrets_restants', 409);
                 }
                 q("UPDATE {$p}tournees SET statut = 'terminee' WHERE id = ?", [$t['id']]);
+                stock_retour($p, $t, $moi['id']);
                 journal($moi, $a, (int) $t['id']);
                 return ['id' => (int) $t['id']];
             });
