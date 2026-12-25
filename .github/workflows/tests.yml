@@ -1,0 +1,52 @@
+name: Essais
+# Aucun secret : base jetable, données fictives. Construit aussi l'APK non signé.
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: essai
+          MARIADB_DATABASE: madar
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl, iconv
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Navigateur d'essai
+        run: |
+          mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.63.0 --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: API, écrans et parcours hors réseau
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          MADAR_DSN: mysql:host=127.0.0.1;dbname=madar;charset=utf8mb4
+          MADAR_DB_USER: root
+          MADAR_DB_PASSWORD: essai
+        run: bash tests/lancer.sh
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Construire l'APK (non signé)
+        working-directory: android
+        run: |
+          # Maven Central répond parfois 429 : on réessaie.
+          for essai in 1 2 3; do ./gradlew assembleRelease && break; [ $essai = 3 ] && exit 1; sleep 60; done

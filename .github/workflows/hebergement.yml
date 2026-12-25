@@ -1,7 +1,8 @@
 name: Publier sur madar.jawladev.com (FTPS)
 # Lancement MANUEL uniquement : rien n'est publié sans l'accord du propriétaire.
 # Secrets : FTP_USERNAME, FTP_PASSWORD, DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, JAWLA_ADMIN_KEY (32 caractères ou plus), MADAR_BACKUP_KEY (32 ou plus)
-# Variables : FTP_DIR (obligatoire), DATA_DIR (conseillé : dossier hors du site), ANDROID_SHA256 (facultatif)
+# Variables : FTP_DIR (obligatoire), ANDROID_SHA256 (facultatif). DATA_DIR : laisser vide (les données restent dans le
+# dossier du site, fermé par .htaccess ; sur cet hébergeur, un dossier voisin du site provoque une erreur 500).
 on:
   workflow_dispatch:
 permissions:
@@ -53,3 +54,14 @@ jobs:
           exclude: |
             data/**
             themedynamique.json
+      - name: Vérifier le site en ligne
+        run: |
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://madar.jawladev.com/$1"; }
+          verifier() { c=$(code "$1"); echo "/$1 : $c"; [ "$c" = "$2" ] || { echo "::error::/$1 répond $c au lieu de $2"; exit 1; }; }
+          verifier '' 200
+          verifier 'api.php?a=moi' 200
+          c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H 'Content-Type: application/json' -d '{"societe":"DEMO","identifiant":"demo","mot_de_passe":"demo"}' 'https://madar.jawladev.com/api.php?a=connexion')
+          echo "base de données (démonstration) : $c"; [ "$c" = 200 ] || { echo '::error::la base ne répond pas'; exit 1; }
+          verifier 'config.php' 403
+          verifier 'src/base.php' 403
+          verifier 'data/essai' 403
