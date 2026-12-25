@@ -9,3 +9,5 @@ Gestion d'un distributeur : **circuits de tournées récurrents** (jours, client
 
 ## Première tâche (cadrage, sans lourd développement)
 Écris `docs/CAHIER-DES-CHARGES.md` (métiers, profils, écrans, modèle de données multisite, mode terrain, format d'échange avec Sila, à confirmer), puis envoie-moi un résumé court avec tes questions au propriétaire. Rien de lourd avant son accord.
+
+Fusion (accord du propriétaire, 25/12) : chaque livraison est fusionnée sur `main`, essais verts, sans redemander. La publication reste un lancement manuel.
