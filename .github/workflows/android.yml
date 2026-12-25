@@ -20,6 +20,7 @@ jobs:
           MDP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if grep -qE '^\s*(minifyEnabled|shrinkResources)\s+true' app/build.gradle; then echo "::error::minifyEnabled doit rester à false (plantage au lancement)"; exit 1; fi
+          grep -q 'ManageDataLauncherActivity' app/src/main/AndroidManifest.xml || { echo "::error::ManageDataLauncherActivity absente du manifeste (plantage au lancement)"; exit 1; }
           [ -n "$CLE64" ] || { echo "::error::Clé de signature absente"; exit 1; }
           echo "$CLE64" | base64 -d > ../madar.keystore
           # Maven Central répond parfois 429 : on réessaie.
