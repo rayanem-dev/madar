@@ -149,7 +149,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            // R8 renomme des classes de androidbrowserhelper : l'application plante au lancement. Ne pas réactiver.
+            minifyEnabled false
         }
     }
     compileOptions {
