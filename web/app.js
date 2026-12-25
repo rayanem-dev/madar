@@ -1,6 +1,6 @@
 'use strict';
 /* Interface : aucun innerHTML, tout le texte passe par des nœuds. */
-const VERSION = '2026.12.24.4';
+const VERSION = '2026.12.25.1';
 let LANGUE = 0, moi = null, jeton = null, page = '', jour = aujourdhui();
 let invitation = /^#invitation=([a-f0-9]{64})$/.exec(location.hash)?.[1] ?? null;
 
@@ -29,6 +29,7 @@ function choix(nom, libelle, options, valeur) {
 }
 
 async function api(a, corps) {
+  const depart = page;
   let r, j;
   try {
     r = await fetch('api.php?a=' + encodeURIComponent(a), corps === undefined ? {} : {
@@ -36,6 +37,8 @@ async function api(a, corps) {
     });
     j = await r.json();
   } catch { throw new Error('reseau'); }
+  // Réponse d'un écran qu'on a déjà quitté : on l'abandonne, pour qu'elle ne remplace pas le nouvel écran.
+  if (page !== depart && /\.(liste|releve)$/.test(a)) return new Promise(() => {});
   if (!r.ok) {
     if (j.erreur === 'session') { moi = null; jeton = null; await oublier(); rendre(); }
     throw new Error(j.erreur || 'serveur');

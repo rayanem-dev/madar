@@ -25,26 +25,35 @@ const base = process.env.MADAR_URL;
   for (const [largeur, hauteur] of [[1100, 800], [390, 800]]) {
     for (const langue of ['fr', 'en', 'ar']) {
       for (const theme of ['light', 'dark']) {
-        for (const compte of [null, 'gerant', 'mag', 'chauffeur2']) {
+        for (const compte of [null, 'invitation', 'gerant', 'plan', 'mag', 'caisse', 'chauffeur2', 'vend']) {
           const ctx = await b.newContext({ viewport: { width: largeur, height: hauteur } });
           await ctx.addInitScript(([l, t]) => { localStorage.setItem('madar-lang', l); localStorage.setItem('madar-theme', t); }, [langue, theme]);
           const p = await ctx.newPage(), nom = `${largeur} ${langue} ${theme} ${compte || 'visiteur'}`;
           p.on('pageerror', (e) => erreurs.push(`${nom} : ${e.message}`));
           p.on('console', (m) => m.type() === 'error' && erreurs.push(`${nom} : ${m.text()}`));
           p.on('response', (r) => r.status() >= 400 && erreurs.push(`${nom} : ${r.status()} ${r.url()}`));
-          await p.goto(base);
+          await p.goto(compte === 'invitation' ? `${base}/#invitation=${'b'.repeat(64)}` : base);
           await p.waitForSelector('.connexion');
-          if (compte) {
+          if (compte && compte !== 'invitation') {
             await p.fill('[name=societe]', 'DEMOA');
             await p.fill('[name=identifiant]', compte);
             await p.fill('[name=mot_de_passe]', 'essai-12345');
             await p.click('.connexion [type=submit]');
             await p.waitForSelector('#menu button');
             for (let i = 0, n = await p.locator('#menu button').count(); i < n; i++) {
+              // On vide la vue pour attendre le nouvel écran, pas l'ancien.
+              await p.evaluate(() => document.getElementById('vue').replaceChildren());
               await p.locator('#menu button').nth(i).click();
+              await p.waitForFunction(() => document.getElementById('vue').children.length > 0);
               await controle(p, `${nom} page ${i}`);
               const ouvrir = p.locator('#vue > .ligne button.fort, #vue > .carte button').first();
-              if (i > 0 && await ouvrir.count()) { await ouvrir.click(); await controle(p, `${nom} fiche ${i}`); }
+              if (i > 0 && await ouvrir.count()) {
+                // Attendre que la fiche ait vraiment remplacé la liste avant de continuer.
+                await p.evaluate(() => { document.getElementById('vue').firstElementChild.dataset.ancien = '1'; });
+                await ouvrir.click();
+                await p.waitForFunction(() => { const x = document.getElementById('vue').firstElementChild; return x && !x.dataset.ancien; });
+                await controle(p, `${nom} fiche ${i}`);
+              }
             }
           } else await controle(p, nom);
           const attendu = langue === 'ar' ? 'rtl' : 'ltr';

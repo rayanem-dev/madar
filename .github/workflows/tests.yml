@@ -45,8 +45,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Construire l'APK (non signé)
+      - name: Construire l'APK d'essai
         working-directory: android
         run: |
           # Maven Central répond parfois 429 : on réessaie.
-          for essai in 1 2 3; do ./gradlew assembleRelease && break; [ $essai = 3 ] && exit 1; sleep 60; done
+          for essai in 1 2 3; do ./gradlew assembleRelease assembleDebug && break; [ $essai = 3 ] && exit 1; sleep 60; done
+      - name: Déposer l'APK d'essai (clé de débogage, jamais pour le Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: madar-essai
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -20,7 +20,7 @@
     "path": "./madar.keystore",
     "alias": "madar"
   },
-  "appVersionName": "2026.12.24.4",
+  "appVersionName": "2026.12.25.1",
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
@@ -37,5 +37,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "2026.12.24.4"
+  "appVersion": "2026.12.25.1"
 }

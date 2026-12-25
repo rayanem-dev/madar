@@ -88,6 +88,9 @@ $compte = fn(string $i, string $r) => $a->ok('utilisateurs.enregistrer', ['ident
 $ch1 = $compte('chauffeur1', 'chauffeur');
 $compte('chauffeur2', 'chauffeur');
 $compte('mag', 'magasinier');
+$compte('plan', 'planificateur');
+$compte('caisse', 'caissier');
+$compte('vend', 'vendeur');
 verifie('mot de passe court refusé', $a->appel('utilisateurs.enregistrer', ['identifiant' => 'z', 'nom' => 'z', 'role' => 'gerant', 'mot_de_passe' => '123'])[1]['erreur'] === 'mot_de_passe_court');
 verifie('le gérant garde son accès', $a->appel('utilisateurs.enregistrer', ['id' => 1, 'identifiant' => 'gerant', 'nom' => 'g', 'role' => 'gerant', 'actif' => false])[1]['erreur'] === 'dernier_gerant');
 

@@ -1,5 +1,5 @@
 /* Réseau d'abord ; la copie locale ne sert que sans réseau (mode terrain). Les appels à l'API ne sont jamais mis en cache. */
-const CACHE = 'madar-2026.12.24.4';
+const CACHE = 'madar-2026.12.25.1';
 const FICHIERS = ['./', 'index.html', 'style.css', 'basdepage.js', 'boutoninstaller.js', 'naim.js', 'themedynamique.js', 'themedynamique.css', 'i18n.js', 'aide.js', 'terrain.js', 'app.js', 'manifest.json', 'version.json', 'nouveautes.json', 'icon-192.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "appli": "madar",
- "version": "2026.12.24.4",
+ "version": "2026.12.25.1",
  "passages": [
   {
    "id": "connexion",
@@ -193,6 +193,78 @@
    "titre": "كيف يتابع المخزون؟",
    "texte": "عند انطلاق الجولة تشحن المركبة من المخزن، وتفرغها عمليات التسليم، وعند نهاية الجولة يعود الباقي. سجل الاستلام والتلف والتسويات في «المخزون».",
    "url": "#aide/stock",
+   "audience": "responsable"
+  },
+  {
+   "id": "installer",
+   "langue": "fr",
+   "titre": "Comment installer Madar sur le téléphone ?",
+   "texte": "Ouvrez Madar dans le navigateur du téléphone puis touchez « Installer ». L’application s’ouvre ensuite comme les autres. Connectez-vous une première fois avec le réseau.",
+   "url": "#aide/installer",
+   "audience": "utilisateur"
+  },
+  {
+   "id": "installer",
+   "langue": "en",
+   "titre": "How do I install Madar on the phone?",
+   "texte": "Open Madar in the phone’s browser, then tap “Install”. The application then opens like any other. Sign in a first time while online.",
+   "url": "#aide/installer",
+   "audience": "utilisateur"
+  },
+  {
+   "id": "installer",
+   "langue": "ar",
+   "titre": "كيف أثبت مدار على الهاتف؟",
+   "texte": "افتح مدار في متصفح الهاتف ثم اضغط «تثبيت». بعدها يفتح التطبيق كباقي التطبيقات. سجل الدخول أول مرة وأنت متصل بالإنترنت.",
+   "url": "#aide/installer",
+   "audience": "utilisateur"
+  },
+  {
+   "id": "comptes",
+   "langue": "fr",
+   "titre": "Comment ajouter un compte et choisir son rôle ?",
+   "texte": "Dans « Comptes », le gérant crée chaque utilisateur avec un rôle : gérant, planificateur, magasinier, chauffeur, vendeur ou caissier. Chaque rôle ne voit que ses écrans. Un compte peut être désactivé.",
+   "url": "#aide/comptes",
+   "audience": "responsable"
+  },
+  {
+   "id": "comptes",
+   "langue": "en",
+   "titre": "How do I add an account and choose its role?",
+   "texte": "Under “Accounts”, the manager creates each user with a role: manager, planner, storekeeper, driver, salesperson or cashier. Each role only sees its screens. An account can be disabled.",
+   "url": "#aide/comptes",
+   "audience": "responsable"
+  },
+  {
+   "id": "comptes",
+   "langue": "ar",
+   "titre": "كيف أضيف حسابا وأختار دوره؟",
+   "texte": "في «الحسابات» ينشئ المسير كل مستخدم بدور: مسير، مخطط، أمين مخزن، سائق، بائع أو أمين صندوق. كل دور يرى شاشاته فقط. ويمكن تعطيل الحساب.",
+   "url": "#aide/comptes",
+   "audience": "responsable"
+  },
+  {
+   "id": "caisse",
+   "langue": "fr",
+   "titre": "Comment enregistrer la remise de caisse d’une tournée ?",
+   "texte": "Une fois la tournée terminée, ouvrez « Créances » puis « Remises de caisse ». Madar affiche le montant attendu ; saisissez le montant remis : l’écart est conservé. Une seule remise par tournée.",
+   "url": "#aide/caisse",
+   "audience": "responsable"
+  },
+  {
+   "id": "caisse",
+   "langue": "en",
+   "titre": "How do I record a round’s cash handover?",
+   "texte": "Once the round is finished, open “Receivables” then “Cash handover”. Madar shows the expected amount; enter what was handed over and the gap is kept. One handover per round.",
+   "url": "#aide/caisse",
+   "audience": "responsable"
+  },
+  {
+   "id": "caisse",
+   "langue": "ar",
+   "titre": "كيف أسجل تسليم صندوق الجولة؟",
+   "texte": "بعد انتهاء الجولة افتح «الديون» ثم «تسليم الصندوق». يعرض مدار المبلغ المنتظر، فأدخل المبلغ المسلم ويحفظ الفرق. تسليم واحد لكل جولة.",
+   "url": "#aide/caisse",
    "audience": "responsable"
   },
   {
