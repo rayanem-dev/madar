@@ -58,5 +58,5 @@ Créances, stock et chargement, remise de caisse, vente ambulante, console édit
 ## Ce qui n'est pas fait ou pas essayé
 
 - Vente ambulante (vente directe depuis le véhicule) ; liaison avec Sila (format écrit, non codé).
-- Jamais essayé : hébergement réel et `.htaccess`, envoi réel d'e-mail, téléphone réel, workflows GitHub, construction Android.
+- Jamais essayé : hébergement réel et `.htaccess`, envoi réel d'e-mail, téléphone réel, workflows GitHub. Android : construit et signé en session, pas installé sur un téléphone.
 - Arabe à faire relire.

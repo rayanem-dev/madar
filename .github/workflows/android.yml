@@ -21,7 +21,8 @@ jobs:
         run: |
           [ -n "$CLE64" ] || { echo "::error::Clé de signature absente"; exit 1; }
           echo "$CLE64" | base64 -d > ../madar.keystore
-          ./gradlew assembleRelease bundleRelease
+          # Maven Central répond parfois 429 : on réessaie.
+          for essai in 1 2 3; do ./gradlew assembleRelease bundleRelease && break; [ $essai = 3 ] && exit 1; sleep 60; done
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -p 4 app/build/outputs/apk/release/app-release-unsigned.apk madar.apk
           "$BT/apksigner" sign --ks ../madar.keystore --ks-key-alias madar --ks-pass env:MDP --key-pass env:MDP madar.apk

@@ -1,6 +1,8 @@
 # Application Android (TWA) `com.jawladev.madar`
 
-Projet généré avec Bubblewrap depuis `twa-manifest.json`. **Jamais construit ni essayé sur un téléphone.**
+Projet généré avec Bubblewrap depuis `twa-manifest.json`. L'APK et l'AAB se construisent (essai en session le 25/12, signature vérifiée avec une clé jetable). **Jamais essayé sur un téléphone ; workflow GitHub jamais lancé.**
+
+Si le projet est régénéré avec Bubblewrap, remettre `mavenCentral()` à la place de `jcenter()` dans `build.gradle`.
 
 À faire par le propriétaire, après la mise en ligne du site :
 1. Créer la clé de signature (la garder en lieu sûr, jamais dans le dépôt) :
