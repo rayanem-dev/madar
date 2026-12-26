@@ -56,3 +56,34 @@ jobs:
           name: madar-essai
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+  lancement:
+    # L'APK s'installe et démarre sur un émulateur Android 14 (aucune clé réelle, aucun secret).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Construire et signer avec une clé jetable
+        working-directory: android
+        run: |
+          for essai in 1 2 3; do ./gradlew assembleRelease assembleDebug && break; [ $essai = 3 ] && exit 1; sleep 60; done
+          keytool -genkeypair -keystore /tmp/jetable.keystore -storepass jetable123 -keypass jetable123 -alias t -keyalg RSA -keysize 2048 -validity 1 -dname CN=essai
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/publication.apk
+          "$BT/apksigner" sign --ks /tmp/jetable.keystore --ks-pass pass:jetable123 /tmp/publication.apk
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/essai.apk
+      - name: Autoriser la virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Lancer sur l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            bash outils/essai-apk.sh /tmp/publication.apk
+            bash outils/essai-apk.sh /tmp/essai.apk
