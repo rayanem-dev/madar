@@ -276,5 +276,15 @@ verifie('données de démonstration', count($dm->ok('clients.liste')) === 3 && c
 verifie('démo : comptes et sauvegardes bloqués', $dm->appel('sauvegardes.liste', [])[0] === 403 && $dm->appel('utilisateurs.enregistrer', [])[0] === 403);
 verifie('démo absente de la console', count(console_appel('GET', 'clients')[1]['clients']) === 3);
 
+// ---- Sauvegarde avant publication : ne bloque qu'un site installé ----
+$avant = function (string $url, ?string $cle = null) use ($base): int {
+    exec('CLE=' . escapeshellarg($cle ?? getenv('JAWLA_ADMIN_KEY')) . ' php ' . escapeshellarg(__DIR__ . '/../outils/sauvegarde-distante.php') . ' ' . escapeshellarg($url), $sortie, $code);
+    return $code;
+};
+verifie('publication : aucun serveur, on continue', $avant('http://127.0.0.1:9') === 0);
+verifie('publication : page absente, on continue', $avant("$base/pas-installe") === 0);
+verifie('publication : site installé sauvegardé', $avant($base) === 0);
+verifie('publication : site installé non sauvegardé, arrêt', $avant($base, str_repeat('z', 40)) === 1);
+
 echo "$n vérifications, $ko échec(s)\n";
 exit($ko ? 1 : 0);
